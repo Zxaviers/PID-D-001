@@ -11,5 +11,32 @@
     "bad_status": 104,
     "out_of_range": 168,
     "late": 329
+  },
+  "seq_end": {
+    "CNC-01-VIB": 361,
+    "CNC-01-SPN": 361,
+    "CNC-02-VIB": 361,
+    "CNC-02-SPN": 361,
+    "CNC-03-VIB": 361,
+    "CNC-03-SPN": 361,
+    "CNC-04-VIB": 361,
+    "CNC-04-SPN": 361,
+    "CNC-05-VIB": 361,
+    "CNC-05-SPN": 361,
+    "CNC-06-VIB": 361,
+    "CNC-06-SPN": 361,
+    "CNC-07-VIB": 361,
+    "CNC-07-SPN": 361,
+    "CNC-08-VIB": 361,
+    "CNC-08-SPN": 361,
+    "CNC-09-VIB": 361,
+    "CNC-09-SPN": 361,
+    "CNC-10-VIB": 361,
+    "CNC-10-SPN": 361,
+    "PRD-01": 722,
+    "PRD-02": 722,
+    "PRD-03": 722,
+    "PRD-04": 722,
+    "PRD-05": 722
   }
 }

@@ -51,3 +51,43 @@ docker build -f src/simulator/Dockerfile -t pid-sim .
 docker run --rm -v "$PWD/data:/app/data" pid-sim backfill --sink file --out data/out --end 2026-12-03T00:00:00Z
 ```
 Windows PowerShell: ganti `$PWD` dengan `${PWD}`.
+
+
+## 5. Jadwal (tenggat repo final: 6 Desember 2026)
+Dosen tidak meminta proposal; yang dikumpulkan hanya repo final, dengan tenggat **6 Desember**. Karena itu semua bagian harus selesai dalam beberapa hari.
+Patokan harian (sesuaikan bila ada kendala, tetapi kabari di grup):
+
+| Kapan | Zahra | Azzam | Rizky |
+|---|---|---|---|
+| 4 Des (malam) | `src/etl/dq.py` dan tesnya selesai, di-commit | `src/sql/01_star_schema.sql` dan `02_master_mysql.sql` selesai, di-commit (paling mendesak) | Seluruh stack jalan di Mac mini, data masuk Mongo dan Postgres |
+| 5 Des | `features.py`, `health.py`, tes, lalu DAG Airflow (lihat tugas tambahan di instruksinya) | `03_queries.sql`, panel Grafana (JSON di `src/dashboard/`), `laporan.md` bagian 1 sampai 3 | Integrasi, perbaikan, uji `docker compose up` dari nol |
+| 6 Des (pagi) | Angka data quality dan RUL untuk laporan, narasi video | `laporan.md` lengkap, slide, penyuntingan video | README, video demo, kumpulkan |
+| 6 Des | Refleksi `refleksi/NIM_Nama.md` masing-masing | | |
+
+Yang paling menentukan: `01_star_schema.sql` (Azzam) dan `dq.py` (Zahra). Dua berkas itu menahan pekerjaan yang lain.
+
+## 6. Infrastruktur yang sudah tersedia (kontrak antarmuka)
+Seluruh sistem dijalankan dengan `docker compose up -d` (lihat `README.md`). Kalian boleh menjalankannya di laptop sendiri untuk menguji,
+asalkan RAM Docker minimal 8 GB. Yang perlu kalian ketahui:
+
+| Komponen | Alamat (dari laptop) | Dari dalam container | Kredensial lokal |
+|---|---|---|---|
+| MongoDB (data mentah) | `localhost:27017`, db `pid`, koleksi `raw` | `mongo:27017` | tanpa kata sandi |
+| PostgreSQL (warehouse) | `localhost:5432`, db `dwh` | `postgres:5432` | pengguna `pid`, sandi `pid_local` |
+| MySQL (master data) | `localhost:3306` | `mysql:3306` | pengguna `root`, sandi `mysql_local` |
+| Airflow | http://localhost:8080 | | `admin` / `admin` |
+| Grafana | http://localhost:3000 | | `admin` / `admin` |
+
+- **Dokumen di Mongo** sama dengan satu baris di `data/sample/*.jsonl` (kolom `timestamp` berupa teks ISO UTC berakhiran Z, jadi rentang waktu bisa dicari dengan perbandingan teks).
+  Dokumen live punya tambahan `_source: "stream"` dan `_ingested_at`; dokumen backfill tidak punya.
+- **Tabel `rt_agg` dan `rt_alert`** di Postgres diisi Spark secara real-time (milik Rizky, dibuat otomatis). Jangan memakai awalan `rt_` untuk tabel lain.
+- **Star schema** (`src/sql/01_star_schema.sql`) otomatis diterapkan ke database `dwh` saat volume Postgres pertama kali dibuat.
+  Kalau kamu mengubah DDL, jalankan `docker compose down -v` lalu `docker compose up -d` agar diterapkan ulang (data ikut terhapus, backfill berjalan lagi sendiri).
+- **Master data MySQL** (`src/sql/02_master_mysql.sql`) juga otomatis diterapkan. Berkasnya harus membuat database sendiri (`CREATE DATABASE IF NOT EXISTS ...; USE ...;`).
+
+Untuk menguji tanpa menunggu backfill penuh, muat data contoh ke Mongo lokal:
+```bash
+docker compose up -d mongo
+docker build -f src/simulator/Dockerfile -t pid-sim .
+docker run --rm --network pid-d-001_default -e MONGO_URI=mongodb://mongo:27017 -v "$PWD/data:/app/data" pid-sim backfill --sink mongo --out data/out --end 2026-12-03T00:00:00Z --interval 900
+```

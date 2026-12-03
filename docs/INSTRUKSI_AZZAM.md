@@ -75,3 +75,25 @@ Buat berkas `laporan.md` di akar repo dengan bagian berikut. Isi bertahap, janga
 1. `src/sql/01_star_schema.sql`, `02_master_mysql.sql`, `03_queries.sql` ter-commit atas akunmu, dan sudah dicoba di Docker lokal.
 2. `laporan.md` dengan bagian 1, 2, dan 3 terisi.
 3. Kamu bisa menjelaskan tiap tabel dan kolom, dan kenapa grain `fact_machine_hourly` adalah mesin per jam.
+
+
+---
+# Tambahan (karena tenggat repo final 6 Des)
+
+Baca bagian 5 dan 6 di `docs/MULAI_DI_SINI.md` (jadwal dan alamat layanan). Urutan kerjamu dipadatkan: **`01_star_schema.sql` harus selesai dan di-commit
+paling lambat malam ini (4 Des)**, karena Zahra memuat data ke tabel itu dan Grafana membacanya. Setelah itu `02_master_mysql.sql`, lalu `03_queries.sql`.
+
+## Aturan agar DDL-mu langsung terpasang di sistem
+- Berkas `src/sql/01_star_schema.sql` otomatis dijalankan ke database PostgreSQL `dwh` saat sistem pertama kali dinyalakan. Tulis `CREATE TABLE IF NOT EXISTS`.
+- Jangan memakai awalan `rt_` (milik Spark: `rt_agg` dan `rt_alert`) dan jangan membuat tabel bernama `dq_daily` (dibuat Zahra).
+- Berkas `src/sql/02_master_mysql.sql` otomatis dijalankan ke MySQL (pengguna `root`). Berkasnya harus membuat database sendiri (`CREATE DATABASE IF NOT EXISTS master; USE master;`).
+- Uji sebelum commit: `docker compose up -d postgres mysql`, lalu `docker compose exec postgres psql -U pid -d dwh -c "\dt"`.
+  Kalau DDL berubah, terapkan ulang dengan `docker compose down -v` lalu `docker compose up -d postgres mysql`.
+
+## Panel Grafana (setelah warehouse terisi, dikabari Rizky)
+- Grafana otomatis memuat berkas JSON dashboard dari `src/dashboard/` dan sudah punya datasource PostgreSQL bernama **Warehouse** (uid `warehouse`, database `dwh`).
+- Buat dashboard di Grafana (http://localhost:3000, `admin`/`admin`), lalu **Export** sebagai JSON dan simpan ke `src/dashboard/`, lalu commit.
+- Data **real-time** dari tabel `rt_agg` (kolom: `window_minutes`, `window_start`, `machine_id`, `vib_avg`, `vib_max`, `temp_avg`, `temp_max`, `load_avg`, `load_max`) dan `rt_alert`
+  (`machine_id`, `alert_type`, `window_start`, `severity`, `trigger_value`, `threshold`, `message`).
+- Data **historis** dari star schema (query di `03_queries.sql`): HI per hari, availability, downtime, dan alert per mesin.
+- Panel minimal: HI per mesin, RUL CNC-02, daftar alert terbaru, getaran real-time (`rt_agg`, `window_minutes = 1`), dan tiga pertanyaan warehouse.

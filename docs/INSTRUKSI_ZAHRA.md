@@ -101,3 +101,28 @@ Tulis di `laporan.md` (koordinasi dengan Azzam, tulis di bagian sendiri atau kir
 ## Urutan pengerjaan yang disarankan
 Tugas 1 (data kotor), lalu Tugas 4 untuk bagian itu, lalu Tugas 2, Tugas 3, dan terakhir `run_sample.py`.
 Setelah Tugas 1 selesai, kabari Rizky agar bisa mulai menyambungkan ke Airflow.
+
+
+---
+# Tugas tambahan (karena tenggat repo final 6 Des): DAG Airflow dan pemuatan warehouse
+
+Baca bagian 5 dan 6 di `docs/MULAI_DI_SINI.md` (jadwal dan alamat layanan). Kerjakan setelah Tugas 1 sampai 4 di atas, dan setelah Azzam men-commit
+`src/sql/01_star_schema.sql` (cek `git pull`). Folder milikmu: `src/etl/` dan `src/dags/`.
+
+## Cara Airflow memakai kodemu
+Airflow berjalan di container dengan folder ini terpasang: `src/dags` sebagai `/opt/airflow/dags`, `src/etl` sebagai paket `etl` (impor `from etl import dq, features, health`).
+Karena itu buat berkas kosong `src/etl/__init__.py`. Variabel lingkungan yang tersedia di container Airflow: `MONGO_URI`, `MONGO_DB`, `MONGO_COLLECTION`,
+`DWH_DSN` (DSN Postgres `dwh`), dan koneksi Airflow bernama `dwh`. Pustaka yang terpasang: pandas, numpy, pymongo, psycopg2.
+
+## Tugas 5: `src/etl/pipeline.py` dan `src/dags/cnc_pipeline.py`
+1. `extract_day(day)`: baca dari Mongo semua dokumen dengan `timestamp` pada hari itu (perbandingan teks, mis. `{"timestamp": {"$gte": "2026-11-30T00:00:00Z", "$lt": "2026-12-01T00:00:00Z"}}`) menjadi DataFrame lewat `load_messages`-mu.
+2. `flag_dirty`, lalu `clean`, lalu `dq_report`: simpan hasil hitung data kotor per hari dan per jenis ke tabel `dq_daily` di Postgres (buat sendiri dengan `CREATE TABLE IF NOT EXISTS`, kolom: tanggal, jenis, jumlah terdeteksi).
+3. `hourly(clean_df)`, `health_index`, dan RUL: muat ke `fact_machine_hourly` dan `fact_alert` (nama dan kolom mengikuti DDL Azzam) dengan upsert `INSERT ... ON CONFLICT (...) DO UPDATE`
+   supaya DAG bisa dijalankan ulang tanpa menggandakan data. Isi dimensi (`dim_machine`, `dim_time`, `dim_sensor`) lebih dulu bila masih kosong.
+4. DAG `cnc_pipeline` dengan jadwal harian (`@daily`), `catchup=True`, dan `start_date` 7 hari sebelum hari ini, sehingga data backfill 7 hari terproses otomatis.
+   Tugas berurutan: extract, quality, load fakta jam, load alert. Satu DAG lagi (opsional bila waktu cukup, jadwal tiap 15 menit) untuk menghitung ulang HI dan RUL pada data terbaru.
+5. Uji di laptopmu: `docker compose up -d mongo postgres airflow-init airflow-webserver airflow-scheduler`, muat data contoh ke Mongo (lihat bagian 6 di MULAI_DI_SINI), lalu buka http://localhost:8080 dan jalankan DAG-nya.
+
+Hasil yang harus ada: DAG sukses untuk beberapa hari, `fact_machine_hourly` terisi, dan alert CNC-02 (RUL kurang dari 48 jam) muncul di `fact_alert`.
+Catatan: consumer Kafka ke Mongo sudah dibuat Rizky (`src/consumer/`), jadi kamu tidak perlu menulisnya.
+Kabari Rizky begitu DAG-mu ter-commit; Rizky menjalankannya di Mac mini pada data backfill 7 hari penuh.

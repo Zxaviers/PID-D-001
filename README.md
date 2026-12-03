@@ -2,37 +2,61 @@
 
 Proyek Akhir Pengolahan dan Integrasi Data. Simulator Python, MQTT, bridge, Kafka, Spark Structured Streaming,
 MongoDB (raw), MySQL (master), Airflow (ETL Pandas dan data quality), data warehouse PostgreSQL (star schema),
-dan dashboard Grafana. Seluruhnya berjalan lokal dengan Docker Compose.
+dan dashboard Grafana. Seluruhnya berjalan lokal dengan Docker Compose, satu perintah.
 
 Kelompok: Azzam Galen Crosdiyanto, Zahra Azalea Siregar, Rizky Mardhani.
 
-> Status: kerangka W3. Compose dasar (Mosquitto, Kafka, MongoDB) dan simulator (mode berkas, MQTT, MongoDB) sudah ada.
-> Spark, Airflow, PostgreSQL, dan Grafana menyusul. Dokumen ini diperbarui seiring pengerjaan.
+> Status: infrastruktur (compose, simulator, bridge, consumer, Spark) sudah ditulis; pengujian penuh di Docker, ETL Airflow,
+> star schema, dan dashboard masih dikerjakan. Dokumen ini diperbarui seiring pengerjaan.
+
+## Arsitektur
+```
+Simulator --MQTT--> Mosquitto --bridge--> Kafka (cnc.raw) --+--> consumer --> MongoDB (data mentah)
+   |                                                        +--> Spark Structured Streaming --> PostgreSQL rt_agg, rt_alert
+   +-- backfill 7 hari langsung ke MongoDB
+MySQL (master data) + MongoDB --Airflow (Pandas ETL, data quality, health index, RUL)--> PostgreSQL (star schema) --> Grafana
+```
 
 ## Prasyarat
-- Docker dengan Docker Compose. Tidak perlu Python di komputer host.
+- Docker dengan Docker Compose, RAM untuk Docker minimal 8 GB, akses internet saat pertama kali membangun image. Tidak perlu Python di komputer host.
 
-## Menjalankan layanan dasar
+## Menjalankan seluruh sistem
 ```bash
-cp .env.example .env
-docker compose up -d
+cp .env.example .env      # opsional; semua variabel punya nilai bawaan
+docker compose up -d --build
 docker compose ps
 ```
-Topik Kafka `cnc.raw` dibuat otomatis oleh layanan `kafka-init`. Layanan `bridge` meneruskan pesan MQTT `factory/cnc/#` ke topik itu
-tanpa mengubah isinya (data mentah). Image `bridge` dibangun saat `docker compose up` pertama kali dan butuh akses internet untuk `pip`.
+Pertama kali butuh beberapa menit (membangun image, mengunduh konektor Spark, backfill 7 hari). Urutan start diatur `depends_on`.
+Simulator live berjalan otomatis setelah backfill selesai dan melanjutkan tren degradasi yang sama.
 
-Simulator live (1 pesan per detik per perangkat, ke MQTT) tidak menyala otomatis:
+| Layanan | Alamat | Akun |
+|---|---|---|
+| Grafana | http://localhost:3000 | admin / admin |
+| Airflow | http://localhost:8080 | admin / admin |
+| PostgreSQL (warehouse `dwh`) | localhost:5432 | pid / pid_local |
+| MySQL (master data) | localhost:3306 | root / mysql_local |
+| MongoDB (`pid.raw`) | localhost:27017 | tanpa akun |
+| Kafka | localhost:9092 | |
+| MQTT | localhost:1883 | |
+
+Kredensial di atas hanya nilai bawaan untuk lingkungan lokal; ubah lewat `.env`.
+
+Mematikan: `docker compose down`. Mengulang dari nol (menghapus semua data): `docker compose down -v`.
+
+## Pemeriksaan cepat
 ```bash
-docker compose --profile live up -d simulator-live
+docker compose exec mongo mongosh --quiet --eval 'db.getSiblingDB("pid").raw.countDocuments()'
+docker compose exec postgres psql -U pid -d dwh -c 'SELECT machine_id, window_start, vib_avg FROM rt_agg ORDER BY window_start DESC LIMIT 5'
+docker compose logs --tail 20 bridge consumer spark
 ```
 
 ## Simulator
-Bangun image sekali:
+Bangun image sekali (bila tidak lewat compose):
 ```bash
 docker build -f src/simulator/Dockerfile -t pid-sim .
 ```
 
-Mode berkas (tanpa MQTT atau Kafka). Cocok untuk anggota tim yang mengerjakan ETL, data quality, SQL, dan dashboard:
+Mode berkas (tanpa MQTT atau Kafka). Cocok untuk mengerjakan ETL, data quality, SQL, dan dashboard:
 ```bash
 docker run --rm -v "$PWD/data:/app/data" pid-sim backfill --sink file --out data/out
 ```
@@ -44,10 +68,7 @@ Data contoh kecil sudah ada di `data/sample/`:
 - `last3h_30s.jsonl`: 3 jam terakhir dengan resolusi 30 detik.
 - `*_truth_log.jsonl` dan `*_meta.json`: log kebenaran dan ringkasan pasangannya.
 
-Backfill 7 hari langsung ke MongoDB (butuh `docker compose up -d mongo`):
-```bash
-docker run --rm --network pid-d-001_default -e MONGO_URI=mongodb://mongo:27017 -v "$PWD/data:/app/data" pid-sim backfill --sink mongo --out data/out
-```
+Skenario (3 mesin bertema, sisanya normal) ada di `config/scenario.yaml`. Peluang data kotor bisa ditimpa lewat `.env`.
 
 ## Skema pesan
 ```json
@@ -58,9 +79,18 @@ docker run --rm --network pid-d-001_default -e MONGO_URI=mongodb://mongo:27017 -
 `seq` naik per perangkat. Untuk penghitung produksi (`PRD-xx`), satu perangkat mengirim dua pesan per tick (satu per mesin),
 sehingga `seq` tetap unik per `device_id`. Topik MQTT: `factory/cnc/{machine_id}/{device_type}`.
 
+## Struktur repo
+```
+docker-compose.yml   .env.example   config/   data/sample/
+src/simulator  src/bridge  src/consumer  src/spark     (Rizky)
+src/etl  src/dags                                      (Zahra)
+src/sql  src/dashboard                                 (Azzam)
+docs/  refleksi/  laporan.md  slides.pdf  video-demo
+```
+
 ## Pembagian peran
-Lihat `docs/PEMBAGIAN_TUGAS.md`.
+Lihat `docs/PEMBAGIAN_TUGAS.md`. Instruksi per anggota ada di `docs/`.
 
 ## Penggunaan AI
-Dicatat di `laporan.md` (bagian pernyataan penggunaan AI). Kerangka simulator dan compose dasar disusun dengan bantuan Claude Code
+Dicatat di `laporan.md` (bagian pernyataan penggunaan AI). Kerangka simulator, bridge, consumer, Spark job, dan compose disusun dengan bantuan Claude Code
 dan diadaptasi dari modul praktikum PID (Kafka KRaft, bridge MQTT ke Kafka).

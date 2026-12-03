@@ -314,19 +314,33 @@ def main():
     ap.add_argument("--window-hours", type=float, help="ambil hanya N jam terakhir dari skenario")
     ap.add_argument("--interval", type=float, help="detik antar pesan (bawaan dari config)")
     ap.add_argument("--t0", help="awal tren degradasi (mode live), ISO UTC berakhiran Z")
+    ap.add_argument("--skip-if-exists", action="store_true",
+                    help="backfill ke MongoDB dilewati bila koleksi raw sudah berisi data (aman dijalankan berulang)")
     args = ap.parse_args()
+
+    if args.mode == "backfill" and args.sink == "mongo" and args.skip_if_exists:
+        from pymongo import MongoClient
+        cli = MongoClient(os.getenv("MONGO_URI", "mongodb://localhost:27017"))
+        col = cli[os.getenv("MONGO_DB", "pid")][os.getenv("MONGO_COLLECTION", "raw")]
+        if col.find_one({}) is not None:
+            print("koleksi raw sudah berisi data, backfill dilewati", flush=True)
+            return
 
     cfg = load_config(args.config)
     days = float(cfg.get("history_days", 7))
     history_h = days * 24
     os.makedirs(args.out, exist_ok=True)
 
-    truth = open(os.path.join(args.out, "truth_log.jsonl"), "w", encoding="utf-8", newline="\n")
+    # Log kebenaran live dipisah dari backfill supaya tidak saling menimpa.
+    truth_name = "truth_log.jsonl" if args.mode == "backfill" else "truth_log_live.jsonl"
+    truth = open(os.path.join(args.out, truth_name), "w", encoding="utf-8", newline="\n")
     counts = {}
 
     def truth_cb(rec):
         counts[rec["dirty_type"]] = counts.get(rec["dirty_type"], 0) + 1
         truth.write(json.dumps(rec, separators=(",", ":")) + "\n")
+        if args.mode == "live":
+            truth.flush()
 
     sim = Simulator(cfg, history_h, truth_cb)
     sink = make_sink(args.sink, args.out)
@@ -342,13 +356,23 @@ def main():
             run_backfill(sim, sink, start, end, t0, interval)
             meta = {"mode": "backfill", "t0": iso(t0), "start": iso(start), "end": iso(end),
                     "interval_s": interval, "seed": cfg.get("seed"), "messages": sim.emitted,
-                    "dirty_inserted": counts}
+                    "dirty_inserted": counts, "seq_end": sim.seq}
             with open(os.path.join(args.out, "meta.json"), "w", encoding="utf-8", newline="\n") as f:
                 json.dump(meta, f, indent=2)
             print(json.dumps(meta, indent=2))
         else:
             interval = args.interval or float(cfg.get("live_interval_s", 1))
             t0_s = args.t0 or os.getenv("SIM_T0", "").strip()
+            meta_path = os.path.join(args.out, "meta.json")
+            meta = None
+            if os.path.exists(meta_path):
+                with open(meta_path, encoding="utf-8") as f:
+                    meta = json.load(f)
+            if not t0_s and meta and meta.get("mode") == "backfill":
+                # Lanjutkan dari backfill: tren degradasi menyambung dan seq tidak bertabrakan.
+                t0_s = meta["t0"]
+                sim.seq = dict(meta.get("seq_end", {}))
+                print("live melanjutkan backfill: t0=%s" % t0_s, flush=True)
             t0 = parse_iso(t0_s) if t0_s else datetime.now(timezone.utc) - timedelta(hours=history_h)
             run_live(sim, sink, t0, interval)
     except KeyboardInterrupt:

@@ -1,8 +1,47 @@
-# Compose dasar W3: Mosquitto, Kafka (KRaft), MongoDB, dan pembuatan topik cnc.raw.
-# Airflow, PostgreSQL, Spark, Grafana ditambahkan bertahap. Port hanya terbuka di localhost.
+# PID-D-001: pipeline predictive maintenance CNC. Satu perintah: docker compose up -d
+# Port hanya terbuka di localhost. Nilai bawaan kredensial di bawah hanya untuk lingkungan lokal;
+# ganti lewat .env (lihat .env.example).
 name: pid-d-001
 
+x-sim-env: &sim-env
+  MONGO_URI: mongodb://mongo:27017
+  MONGO_DB: ${MONGO_DB:-pid}
+  MONGO_COLLECTION: ${MONGO_COLLECTION:-raw}
+  MQTT_HOST: mosquitto
+  MQTT_PORT: "1883"
+  SIM_SEED: ${SIM_SEED:-42}
+  DIRTY_OUT_OF_RANGE: ${DIRTY_OUT_OF_RANGE:-}
+  DIRTY_BAD_STATUS: ${DIRTY_BAD_STATUS:-}
+  DIRTY_DUPLICATE: ${DIRTY_DUPLICATE:-}
+  DIRTY_LATE: ${DIRTY_LATE:-}
+
+x-airflow-common: &airflow-common
+  build:
+    context: .
+    dockerfile: config/airflow/Dockerfile
+  image: pid-d-001-airflow
+  environment: &airflow-env
+    AIRFLOW__CORE__EXECUTOR: LocalExecutor
+    AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://pid:${POSTGRES_PASSWORD:-pid_local}@postgres:5432/airflow_db
+    AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+    AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "false"
+    AIRFLOW__WEBSERVER__SECRET_KEY: ${AIRFLOW_SECRET_KEY:-pid-local-secret-key}
+    AIRFLOW_CONN_DWH: postgresql://pid:${POSTGRES_PASSWORD:-pid_local}@postgres:5432/dwh
+    MONGO_URI: mongodb://mongo:27017
+    MONGO_DB: ${MONGO_DB:-pid}
+    MONGO_COLLECTION: ${MONGO_COLLECTION:-raw}
+    DWH_DSN: postgresql://pid:${POSTGRES_PASSWORD:-pid_local}@postgres:5432/dwh
+    PYTHONPATH: /opt/airflow
+  volumes:
+    - ./src/dags:/opt/airflow/dags
+    - ./src/etl:/opt/airflow/etl
+    - ./data:/opt/airflow/data
+  depends_on:
+    postgres:
+      condition: service_healthy
+
 services:
+  # ---------- ingestion ----------
   mosquitto:
     image: eclipse-mosquitto:2
     ports:
@@ -29,6 +68,7 @@ services:
       KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
       KAFKA_NUM_PARTITIONS: 3
       KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_HEAP_OPTS: -Xmx512m -Xms256m
     volumes:
       - kafka_data:/var/lib/kafka/data
     healthcheck:
@@ -51,18 +91,6 @@ services:
     environment:
       KAFKA_TOPIC: ${KAFKA_TOPIC:-cnc.raw}
 
-  mongo:
-    image: mongo:7.0
-    ports:
-      - "127.0.0.1:27017:27017"
-    volumes:
-      - mongo_data:/data/db
-    healthcheck:
-      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
-      interval: 10s
-      timeout: 10s
-      retries: 10
-
   bridge:
     build:
       context: .
@@ -80,27 +108,195 @@ services:
       KAFKA_BOOTSTRAP: kafka:29092
       KAFKA_TOPIC: ${KAFKA_TOPIC:-cnc.raw}
 
-  # Simulator live (1 pesan per detik per perangkat) ke MQTT. Tidak menyala otomatis:
-  #   docker compose --profile live up -d simulator-live
-  # Untuk melanjutkan tren data backfill, set SIM_T0 ke nilai "t0" di data/out/meta.json.
-  simulator-live:
-    profiles: ["live"]
+  # ---------- penyimpanan ----------
+  mongo:
+    image: mongo:7.0
+    ports:
+      - "127.0.0.1:27017:27017"
+    command: ["mongod", "--wiredTigerCacheSizeGB", "0.5"]
+    volumes:
+      - mongo_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+
+  consumer:
+    build:
+      context: .
+      dockerfile: src/consumer/Dockerfile
+    depends_on:
+      kafka-init:
+        condition: service_completed_successfully
+      mongo:
+        condition: service_healthy
+    restart: unless-stopped
+    environment:
+      KAFKA_BOOTSTRAP: kafka:29092
+      KAFKA_TOPIC: ${KAFKA_TOPIC:-cnc.raw}
+      MONGO_URI: mongodb://mongo:27017
+      MONGO_DB: ${MONGO_DB:-pid}
+      MONGO_COLLECTION: ${MONGO_COLLECTION:-raw}
+
+  mysql:
+    image: mysql:8.4
+    ports:
+      - "127.0.0.1:3306:3306"
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-mysql_local}
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./config/mysql:/docker-entrypoint-initdb.d:ro
+      - ./src/sql:/sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 10s
+      timeout: 10s
+      retries: 20
+      start_period: 20s
+
+  postgres:
+    image: postgres:16
+    ports:
+      - "127.0.0.1:5432:5432"
+    environment:
+      POSTGRES_USER: pid
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-pid_local}
+      POSTGRES_DB: dwh
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./config/postgres:/docker-entrypoint-initdb.d:ro
+      - ./src/sql:/sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pid -d dwh"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # ---------- stream processing ----------
+  spark:
+    build:
+      context: .
+      dockerfile: src/spark/Dockerfile
+    depends_on:
+      kafka-init:
+        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+    environment:
+      KAFKA_BOOTSTRAP: kafka:29092
+      KAFKA_TOPIC: ${KAFKA_TOPIC:-cnc.raw}
+      PG_HOST: postgres
+      PG_DB: dwh
+      PG_USER: pid
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-pid_local}
+      SPARK_CHECKPOINT: /checkpoints
+    volumes:
+      - spark_checkpoints:/checkpoints
+
+  # ---------- sumber data ----------
+  # Backfill 7 hari langsung ke MongoDB (sekali; dilewati bila data sudah ada), lalu simulator live
+  # melanjutkan tren degradasi yang sama lewat data/out/meta.json.
+  backfill:
     build:
       context: .
       dockerfile: src/simulator/Dockerfile
+    image: pid-d-001-simulator
     depends_on:
+      mongo:
+        condition: service_healthy
+    restart: "no"
+    command: ["backfill", "--sink", "mongo", "--out", "/app/data/out", "--skip-if-exists"]
+    environment: *sim-env
+    volumes:
+      - ./data:/app/data
+
+  simulator-live:
+    build:
+      context: .
+      dockerfile: src/simulator/Dockerfile
+    image: pid-d-001-simulator
+    depends_on:
+      backfill:
+        condition: service_completed_successfully
       mosquitto:
+        condition: service_started
+      bridge:
         condition: service_started
     restart: unless-stopped
     command: ["live", "--sink", "mqtt", "--out", "/app/data/out"]
-    environment:
-      MQTT_HOST: mosquitto
-      MQTT_PORT: "1883"
-      SIM_SEED: ${SIM_SEED:-42}
-      SIM_T0: ${SIM_T0:-}
+    environment: *sim-env
     volumes:
       - ./data:/app/data
+
+  # ---------- orkestrasi ----------
+  airflow-init:
+    <<: *airflow-common
+    restart: "no"
+    entrypoint: /bin/bash
+    command:
+      - -c
+      - |
+        airflow db migrate &&
+        airflow users create --username admin --password "$${AIRFLOW_ADMIN_PASSWORD:-admin}" \
+          --firstname Admin --lastname User --role Admin --email admin@example.com || true
+    environment:
+      <<: *airflow-env
+      AIRFLOW_ADMIN_PASSWORD: ${AIRFLOW_ADMIN_PASSWORD:-admin}
+
+  airflow-webserver:
+    <<: *airflow-common
+    command: webserver
+    ports:
+      - "127.0.0.1:8080:8080"
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      airflow-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "http://localhost:8080/health"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 40s
+
+  airflow-scheduler:
+    <<: *airflow-common
+    command: scheduler
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      airflow-init:
+        condition: service_completed_successfully
+
+  # ---------- dashboard ----------
+  grafana:
+    image: grafana/grafana:11.2.0
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:3000:3000"
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-admin}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-pid_local}
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./config/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./src/dashboard:/var/lib/grafana/dashboards:ro
 
 volumes:
   kafka_data:
   mongo_data:
+  mysql_data:
+  postgres_data:
+  spark_checkpoints:
+  grafana_data:
