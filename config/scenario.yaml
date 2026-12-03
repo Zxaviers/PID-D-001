@@ -1,0 +1,35 @@
+# Skenario simulator CNC (PID-D-001)
+# Pemilik file: Azzam. Nilai di bawah adalah bawaan awal supaya simulator bisa jalan;
+# Azzam boleh mengubah laju degradasi dan persentase data kotor.
+seed: 42
+history_days: 7          # lama data backfill
+backfill_interval_s: 30  # 1 pesan per 30 detik per perangkat saat backfill
+live_interval_s: 1       # 1 pesan per detik per perangkat saat live
+num_machines: 10         # CNC-01 .. CNC-10, tiap 2 mesin berbagi 1 penghitung produksi (PRD-01..05)
+
+# Peluang data kotor per pesan yang berlaku (0.02 = 2 persen). Bisa ditimpa lewat .env (DIRTY_*).
+dirty:
+  out_of_range: 0.02     # spike tidak fisik (sensor getaran dan spindle)
+  bad_status: 0.03       # status penghitung produksi berformat tidak konsisten
+  duplicate: 0.02        # pesan dikirim ulang (device_id dan seq sama)
+  late: 0.03             # pesan terlambat atau tidak berurutan
+  late_min_s: 5
+  late_max_s: 90
+  late_long_share: 0.10  # sebagian pesan terlambat yang tertunda lebih dari 5 menit
+  late_long_s: 400
+
+# Profil mesin. Mesin yang tidak tercantum = sehat.
+machines:
+  CNC-01:                # mesin A: degradasi lalu rusak (DOWN) di hari ke-6
+    profile: degrade_fail
+    start_vib: 1.5
+    critical_vib: 7.1
+    fail_at_hour: 132
+  CNC-02:                # mesin B: degradasi, masih RUN di akhir data dengan RUL kurang dari 48 jam
+    profile: degrade_alive
+    start_vib: 1.5
+    critical_vib: 7.1
+    rul_hours_at_end: 40
+  CNC-03:                # mesin C: sehat tetapi banyak spike (jebakan data kotor)
+    profile: healthy_spiky
+    spike_rate: 0.04

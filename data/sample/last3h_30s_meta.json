@@ -1,0 +1,15 @@
+{
+  "mode": "backfill",
+  "t0": "2026-11-26T00:00:00Z",
+  "start": "2026-12-02T21:00:00Z",
+  "end": "2026-12-03T00:00:00Z",
+  "interval_s": 30.0,
+  "seed": 42,
+  "messages": 11052,
+  "dirty_inserted": {
+    "duplicate": 222,
+    "bad_status": 104,
+    "out_of_range": 168,
+    "late": 329
+  }
+}

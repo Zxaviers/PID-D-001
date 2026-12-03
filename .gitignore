@@ -1,0 +1,10 @@
+.env
+.venv/
+venv/
+__pycache__/
+*.pyc
+# volume database dan keluaran besar
+volumes/
+data/out/
+*.log
+.DS_Store
