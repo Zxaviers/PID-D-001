@@ -111,9 +111,9 @@ Kamu tidak perlu menyentuh Airflow, Docker, atau Postgres sama sekali. Jatahmu t
 
 | Berkas | Yang harus ada (nama fungsi dan kolom tepat, karena Rizky memanggilnya) |
 |---|---|
-| `src/etl/dq.py` | `load_messages(path_or_docs) -> DataFrame`, `flag_dirty(df)` (menambah kolom `dirty_type`), `clean(df)`, `dq_report(df) -> DataFrame` (kolom `dirty_type`, `detected`) |
+| `src/etl/dq.py` | `load_messages(path_or_docs) -> DataFrame`, `flag_dirty(df)` (menambah kolom boolean `is_out_of_range`, `is_bad_status`, `is_duplicate`, `is_late`), `clean(df)`, `dq_report(df, truth_path=None) -> DataFrame` (kolom `jenis`, `tertangkap`; dengan log kebenaran ditambah `disisipkan`, `benar`, `salah_tangkap`, `terlewat`) |
 | `src/etl/features.py` | `hourly(clean_df) -> DataFrame` per mesin per jam: `machine_id, ts_hour, vib_avg, vib_max, temp_avg, load_avg, parts_count` |
-| `src/etl/health.py` | `health_index(hourly_df) -> DataFrame` (tambah `hi`, `hi_status`) dan `rul(hourly_df) -> DataFrame` (`machine_id, rul_hours, slope, r2, alert`) sesuai Tugas 3 |
+| `src/etl/health.py` | `health_index(hourly_df) -> DataFrame` (tambah kolom `health_index` dan `hi_status`), `rul(hourly_df, as_of=None) -> DataFrame` (`machine_id, as_of, rul_hours, slope, r2, status, alert`), dan `rul_series(hourly_df)` (RUL tiap jam, dipakai DAG) sesuai Tugas 3 |
 | `src/etl/__init__.py` | berkas kosong |
 
 Detail kolom dan aturan ada di Tugas 1 sampai 4 di atas. Selain kode, tugasmu: angka data quality dan hasil RUL untuk `laporan.md` (bagian 4 dan 5) dan refleksimu.
