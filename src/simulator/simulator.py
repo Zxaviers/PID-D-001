@@ -288,12 +288,23 @@ def run_backfill(sim, sink, start, end, t0, interval):
     drain(heap, float("inf"), sink)
 
 
-def run_live(sim, sink, t0, interval):
+def save_state(path, t0_s, seq):
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8", newline="\n") as f:
+        json.dump({"t0": t0_s, "seq": seq}, f)
+    os.replace(tmp, path)
+
+
+def run_live(sim, sink, t0, interval, state_path=None, t0_s=None):
     heap, counter = [], 0
     next_t = math.ceil(time.time())
+    last_save = 0.0
     print("live dimulai, Ctrl+C untuk berhenti", flush=True)
     while True:
         now = time.time()
+        if state_path and now - last_save >= 5:
+            save_state(state_path, t0_s, sim.seq)
+            last_save = now
         if now >= next_t:
             ts = datetime.fromtimestamp(next_t, timezone.utc)
             for deliver, msg in sim.tick(ts, t0, interval):
@@ -373,8 +384,16 @@ def main():
                 t0_s = meta["t0"]
                 sim.seq = dict(meta.get("seq_end", {}))
                 print("live melanjutkan backfill: t0=%s" % t0_s, flush=True)
+            state_path = os.path.join(args.out, "live_state.json")
+            if t0_s and os.path.exists(state_path):
+                # Restart live: lanjutkan nomor seq terakhir agar (device_id, seq) tidak terpakai dua kali.
+                with open(state_path, encoding="utf-8") as f:
+                    state = json.load(f)
+                if state.get("t0") == t0_s:
+                    sim.seq = {k: v + 200 for k, v in state["seq"].items()}  # margin: state ditulis tiap 5 detik
+                    print("live dilanjutkan dari live_state.json", flush=True)
             t0 = parse_iso(t0_s) if t0_s else datetime.now(timezone.utc) - timedelta(hours=history_h)
-            run_live(sim, sink, t0, interval)
+            run_live(sim, sink, t0, interval, state_path if t0_s else None, t0_s)
     except KeyboardInterrupt:
         print("berhenti", counts, file=sys.stderr)
     finally:
