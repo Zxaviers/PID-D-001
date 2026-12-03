@@ -59,8 +59,8 @@ Patokan harian (sesuaikan bila ada kendala, tetapi kabari di grup):
 
 | Kapan | Zahra | Azzam | Rizky |
 |---|---|---|---|
-| 4 Des (malam) | `src/etl/dq.py` dan tesnya selesai, di-commit | `src/sql/01_star_schema.sql` dan `02_master_mysql.sql` selesai, di-commit (paling mendesak) | Seluruh stack jalan di Mac mini, data masuk Mongo dan Postgres |
-| 5 Des | `features.py`, `health.py`, tes, lalu DAG Airflow (lihat tugas tambahan di instruksinya) | `03_queries.sql`, panel Grafana (JSON di `src/dashboard/`), `laporan.md` bagian 1 sampai 3 | Integrasi, perbaikan, uji `docker compose up` dari nol |
+| 4 Des (malam) | `src/etl/dq.py` dan tesnya selesai, di-commit | `src/sql/01_star_schema.sql` dan `02_master_mysql.sql` selesai, di-commit (paling mendesak) | Stack jalan di Mac mini; menulis `pipeline.py` dan DAG, dashboard Grafana |
+| 5 Des | `features.py`, `health.py`, dan tes (Airflow/DAG diambil Rizky) | `03_queries.sql`, `laporan.md` bagian 1 sampai 3 (Grafana diambil Rizky) | Integrasi, perbaikan, uji `docker compose up` dari nol |
 | 6 Des (pagi) | Angka data quality dan RUL untuk laporan, narasi video | `laporan.md` lengkap, slide, penyuntingan video | README, video demo, kumpulkan |
 | 6 Des | Refleksi `refleksi/NIM_Nama.md` masing-masing | | |
 

@@ -68,8 +68,7 @@ Buat berkas `laporan.md` di akar repo dengan bagian berikut. Isi bertahap, janga
 7. Pernyataan penggunaan AI: kumpulkan dari semua anggota (alat apa, bagian mana). Contoh awal: Rizky memakai Claude Code untuk kerangka repo, simulator, dan compose; kerangka itu diadaptasi dari modul praktikum PID.
 
 ### Tugas 6 (setelah Rizky memberi kabar): Grafana, slide, video
-- Panel Grafana historis dan real-time, memakai query dari Tugas 3. Instruksi menyusul setelah warehouse terisi.
-- Slide (`slides.pdf`) dan penyuntingan video demo (maksimal 5 menit): dikerjakan setelah semua komponen dibekukan.
+- Slide (`slides.pdf`): dikerjakan setelah semua komponen dibekukan. Grafana dan video diambil alih Rizky (lihat pembaruan 4 Des di bawah).
 
 ## Hasil yang harus ada saat selesai (tahap sekarang)
 1. `src/sql/01_star_schema.sql`, `02_master_mysql.sql`, `03_queries.sql` ter-commit atas akunmu, dan sudah dicoba di Docker lokal.
@@ -78,22 +77,22 @@ Buat berkas `laporan.md` di akar repo dengan bagian berikut. Isi bertahap, janga
 
 
 ---
-# Tambahan (karena tenggat repo final 6 Des)
+# Pembaruan 4 Des: Grafana, slide kerangka, dan video diambil alih Rizky
 
-Baca bagian 5 dan 6 di `docs/MULAI_DI_SINI.md` (jadwal dan alamat layanan). Urutan kerjamu dipadatkan: **`01_star_schema.sql` harus selesai dan di-commit
-paling lambat malam ini (4 Des)**, karena Zahra memuat data ke tabel itu dan Grafana membacanya. Setelah itu `02_master_mysql.sql`, lalu `03_queries.sql`.
+Untuk mengejar tenggat 6 Des, **semua panel Grafana (real-time dan historis) dan perekaman video demo dikerjakan Rizky** (butuh Mac mini). Kamu tidak perlu membuat dashboard.
+Jatahmu: **`01_star_schema.sql` (paling mendesak, malam ini), `02_master_mysql.sql`, `03_queries.sql`, `laporan.md`, dan slide.**
 
 ## Aturan agar DDL-mu langsung terpasang di sistem
 - Berkas `src/sql/01_star_schema.sql` otomatis dijalankan ke database PostgreSQL `dwh` saat sistem pertama kali dinyalakan. Tulis `CREATE TABLE IF NOT EXISTS`.
-- Jangan memakai awalan `rt_` (milik Spark: `rt_agg` dan `rt_alert`) dan jangan membuat tabel bernama `dq_daily` (dibuat Zahra).
+- Nama tabel dan kolom harus tepat seperti tabel di Tugas 1 di atas, karena Rizky menulis pemuatnya sekarang. Sebelum menyimpang, kabari Rizky.
+- Jangan memakai awalan `rt_` (milik Spark: `rt_agg`, `rt_alert`) dan jangan membuat tabel `dq_daily` (dibuat Rizky).
 - Berkas `src/sql/02_master_mysql.sql` otomatis dijalankan ke MySQL (pengguna `root`). Berkasnya harus membuat database sendiri (`CREATE DATABASE IF NOT EXISTS master; USE master;`).
 - Uji sebelum commit: `docker compose up -d postgres mysql`, lalu `docker compose exec postgres psql -U pid -d dwh -c "\dt"`.
   Kalau DDL berubah, terapkan ulang dengan `docker compose down -v` lalu `docker compose up -d postgres mysql`.
+- Port bentrok dengan MySQL/Postgres di laptopmu? Isi `POSTGRES_PORT=15432` dan `MYSQL_PORT=13306` di `.env`.
 
-## Panel Grafana (setelah warehouse terisi, dikabari Rizky)
-- Grafana otomatis memuat berkas JSON dashboard dari `src/dashboard/` dan sudah punya datasource PostgreSQL bernama **Warehouse** (uid `warehouse`, database `dwh`).
-- Buat dashboard di Grafana (http://localhost:3000, `admin`/`admin`), lalu **Export** sebagai JSON dan simpan ke `src/dashboard/`, lalu commit.
-- Data **real-time** dari tabel `rt_agg` (kolom: `window_minutes`, `window_start`, `machine_id`, `vib_avg`, `vib_max`, `temp_avg`, `temp_max`, `load_avg`, `load_max`) dan `rt_alert`
-  (`machine_id`, `alert_type`, `window_start`, `severity`, `trigger_value`, `threshold`, `message`).
-- Data **historis** dari star schema (query di `03_queries.sql`): HI per hari, availability, downtime, dan alert per mesin.
-- Panel minimal: HI per mesin, RUL CNC-02, daftar alert terbaru, getaran real-time (`rt_agg`, `window_minutes = 1`), dan tiga pertanyaan warehouse.
+Slide: kerangka diberikan Rizky setelah sistem beku; kamu mengisi penjelasan skema dan data warehouse.
+
+Draf lengkap `01_star_schema.sql`, `02_master_mysql.sql`, dan `03_queries.sql` sudah disiapkan Rizky dengan bantuan Claude Code di folder serah-terima
+(`PID-D-001-handoff/azzam`, dikirim Rizky lewat chat). Cara memakainya ada di `PID-D-001-handoff/README.md`. Kamu wajib membaca, menguji,
+memahami keputusan desainnya, lalu commit dari akunmu sendiri dan menyebutkannya jujur di bagian penggunaan AI. Tugas 4 (skenario) sudah beres: cukup dipelajari.

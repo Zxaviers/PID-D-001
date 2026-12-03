@@ -13,3 +13,7 @@ dengan laporan sebagai fokus utama. Setiap anggota meng-commit dari akun GitHub 
 Tugas bersama: uji `docker compose up` di mesin selain Mac mini (reprodusibilitas), refleksi `refleksi/NIM_Nama.md` masing-masing.
 
 Dokumen perencanaan lengkap (45 tugas dan urutannya) ada di dokumen To-Do dan spreadsheet tracker kelompok.
+
+**Pembaruan 4 Des (tenggat repo final 6 Des):** Rizky mengambil alih DAG Airflow, `src/etl/pipeline.py`, konsumer Kafka, semua dashboard Grafana, dan perekaman video demo.
+Zahra tinggal `dq.py`, `features.py`, `health.py`, tes, dan analisis di laporan. Azzam tinggal DDL, master MySQL, query warehouse, laporan, dan slide.
+Commit, refleksi, dan tanya jawab tetap per orang.

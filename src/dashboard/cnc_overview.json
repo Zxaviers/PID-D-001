@@ -1,0 +1,363 @@
+{
+ "uid": "cnc-overview",
+ "title": "CNC Predictive Maintenance",
+ "tags": [
+  "pid",
+  "cnc"
+ ],
+ "timezone": "browser",
+ "schemaVersion": 39,
+ "version": 1,
+ "refresh": "1m",
+ "time": {
+  "from": "now-8d",
+  "to": "now"
+ },
+ "panels": [
+  {
+   "id": 1,
+   "title": "Health index per mesin (jam)",
+   "type": "timeseries",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 0,
+    "w": 12,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse"
+     },
+     "format": "time_series",
+     "rawQuery": true,
+     "editorMode": "code",
+     "rawSql": "SELECT t.ts_hour AS time, m.machine_id AS metric, f.health_index AS value FROM fact_machine_hourly f JOIN dim_time t USING (time_key) JOIN dim_machine m USING (machine_key) WHERE $__timeFilter(t.ts_hour) ORDER BY 1"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "min": 0,
+     "max": 100
+    },
+    "overrides": []
+   },
+   "options": {},
+   "description": "HI 0-100: di atas 70 sehat, 40-70 waspada, di bawah 40 kritis. Jam saat mesin DOWN diberi HI 0."
+  },
+  {
+   "id": 2,
+   "title": "Sisa umur (RUL, jam) dari tren getaran",
+   "type": "timeseries",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse"
+   },
+   "gridPos": {
+    "x": 12,
+    "y": 0,
+    "w": 12,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse"
+     },
+     "format": "time_series",
+     "rawQuery": true,
+     "editorMode": "code",
+     "rawSql": "SELECT t.ts_hour AS time, m.machine_id AS metric, f.rul_hours AS value FROM fact_machine_hourly f JOIN dim_time t USING (time_key) JOIN dim_machine m USING (machine_key) WHERE $__timeFilter(t.ts_hour) AND f.rul_hours IS NOT NULL ORDER BY 1"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "red",
+        "value": null
+       },
+       {
+        "color": "green",
+        "value": 48
+       }
+      ]
+     },
+     "custom": {
+      "thresholdsStyle": {
+       "mode": "line"
+      }
+     }
+    },
+    "overrides": []
+   },
+   "options": {},
+   "description": "Hanya mesin dengan tren getaran naik yang jelas (R2 >= 0.6). Garis 48 jam = batas alert maintenance_due."
+  },
+  {
+   "id": 3,
+   "title": "Getaran real-time (rata-rata 1 menit, Spark)",
+   "type": "timeseries",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 8,
+    "w": 12,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse"
+     },
+     "format": "time_series",
+     "rawQuery": true,
+     "editorMode": "code",
+     "rawSql": "SELECT window_start AS time, machine_id AS metric, vib_avg AS value FROM rt_agg WHERE window_minutes = 1 AND $__timeFilter(window_start) ORDER BY 1"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "green",
+        "value": null
+       },
+       {
+        "color": "red",
+        "value": 7.1
+       }
+      ]
+     },
+     "custom": {
+      "thresholdsStyle": {
+       "mode": "line"
+      }
+     }
+    },
+    "overrides": []
+   },
+   "options": {},
+   "description": "Dari tabel rt_agg yang diisi Spark Structured Streaming. Merah = ambang kritis 7.1 mm/s."
+  },
+  {
+   "id": 4,
+   "title": "Alert real-time (Spark)",
+   "type": "table",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse"
+   },
+   "gridPos": {
+    "x": 12,
+    "y": 8,
+    "w": 12,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse"
+     },
+     "format": "table",
+     "rawQuery": true,
+     "editorMode": "code",
+     "rawSql": "SELECT window_start AS waktu, machine_id AS mesin, alert_type AS jenis, severity, ROUND(trigger_value::numeric, 2) AS nilai, message AS pesan FROM rt_alert ORDER BY window_start DESC LIMIT 20"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {},
+    "overrides": []
+   },
+   "options": {}
+  },
+  {
+   "id": 5,
+   "title": "Alert historis (warehouse)",
+   "type": "table",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 16,
+    "w": 12,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse"
+     },
+     "format": "table",
+     "rawQuery": true,
+     "editorMode": "code",
+     "rawSql": "SELECT a.alert_ts AS waktu, m.machine_id AS mesin, t.name AS jenis, a.severity, ROUND(a.trigger_value, 1) AS nilai FROM fact_alert a JOIN dim_machine m USING (machine_key) JOIN dim_failure_type t USING (failure_type_key) ORDER BY a.alert_ts DESC LIMIT 30"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {},
+    "overrides": []
+   },
+   "options": {}
+  },
+  {
+   "id": 6,
+   "title": "Total downtime per mesin (jam)",
+   "type": "barchart",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse"
+   },
+   "gridPos": {
+    "x": 12,
+    "y": 16,
+    "w": 6,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse"
+     },
+     "format": "table",
+     "rawQuery": true,
+     "editorMode": "code",
+     "rawSql": "SELECT m.machine_id AS mesin, ROUND(SUM(f.down_minutes) / 60.0, 1) AS jam_down FROM fact_machine_hourly f JOIN dim_machine m USING (machine_key) GROUP BY 1 ORDER BY 2 DESC"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {},
+    "overrides": []
+   },
+   "options": {}
+  },
+  {
+   "id": 7,
+   "title": "Availability per mesin (%)",
+   "type": "barchart",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse"
+   },
+   "gridPos": {
+    "x": 18,
+    "y": 16,
+    "w": 6,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse"
+     },
+     "format": "table",
+     "rawQuery": true,
+     "editorMode": "code",
+     "rawSql": "SELECT m.machine_id AS mesin, ROUND(100.0 * SUM(f.run_minutes) / NULLIF(SUM(f.run_minutes + f.idle_minutes + f.down_minutes), 0), 1) AS availability FROM fact_machine_hourly f JOIN dim_machine m USING (machine_key) GROUP BY 1 ORDER BY 1"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "min": 0,
+     "max": 100
+    },
+    "overrides": []
+   },
+   "options": {}
+  },
+  {
+   "id": 8,
+   "title": "Produksi per mesin (pcs per jam)",
+   "type": "timeseries",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 24,
+    "w": 12,
+    "h": 7
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse"
+     },
+     "format": "time_series",
+     "rawQuery": true,
+     "editorMode": "code",
+     "rawSql": "SELECT t.ts_hour AS time, m.machine_id AS metric, f.parts_count AS value FROM fact_machine_hourly f JOIN dim_time t USING (time_key) JOIN dim_machine m USING (machine_key) WHERE $__timeFilter(t.ts_hour) ORDER BY 1"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {},
+    "overrides": []
+   },
+   "options": {}
+  },
+  {
+   "id": 9,
+   "title": "Kualitas data harian: data kotor tertangkap",
+   "type": "table",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse"
+   },
+   "gridPos": {
+    "x": 12,
+    "y": 24,
+    "w": 12,
+    "h": 7
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse"
+     },
+     "format": "table",
+     "rawQuery": true,
+     "editorMode": "code",
+     "rawSql": "SELECT day AS tanggal, jenis, tertangkap, total_pesan, ROUND(100.0 * tertangkap / NULLIF(total_pesan, 0), 2) AS persen FROM dq_daily ORDER BY day DESC, jenis LIMIT 28"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {},
+    "overrides": []
+   },
+   "options": {}
+  }
+ ],
+ "editable": true
+}

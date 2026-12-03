@@ -104,25 +104,21 @@ Setelah Tugas 1 selesai, kabari Rizky agar bisa mulai menyambungkan ke Airflow.
 
 
 ---
-# Tugas tambahan (karena tenggat repo final 6 Des): DAG Airflow dan pemuatan warehouse
+# Pembaruan 4 Des: DAG dan pemuatan warehouse diambil alih Rizky
 
-Baca bagian 5 dan 6 di `docs/MULAI_DI_SINI.md` (jadwal dan alamat layanan). Kerjakan setelah Tugas 1 sampai 4 di atas, dan setelah Azzam men-commit
-`src/sql/01_star_schema.sql` (cek `git pull`). Folder milikmu: `src/etl/` dan `src/dags/`.
+Untuk mengejar tenggat 6 Des, **DAG Airflow, `src/etl/pipeline.py` (ambil dari Mongo, panggil fungsimu, muat ke warehouse), dan konsumer Kafka dikerjakan Rizky**.
+Kamu tidak perlu menyentuh Airflow, Docker, atau Postgres sama sekali. Jatahmu tinggal empat berkas murni Python/pandas, diuji dengan `pytest` di laptopmu:
 
-## Cara Airflow memakai kodemu
-Airflow berjalan di container dengan folder ini terpasang: `src/dags` sebagai `/opt/airflow/dags`, `src/etl` sebagai paket `etl` (impor `from etl import dq, features, health`).
-Karena itu buat berkas kosong `src/etl/__init__.py`. Variabel lingkungan yang tersedia di container Airflow: `MONGO_URI`, `MONGO_DB`, `MONGO_COLLECTION`,
-`DWH_DSN` (DSN Postgres `dwh`), dan koneksi Airflow bernama `dwh`. Pustaka yang terpasang: pandas, numpy, pymongo, psycopg2.
+| Berkas | Yang harus ada (nama fungsi dan kolom tepat, karena Rizky memanggilnya) |
+|---|---|
+| `src/etl/dq.py` | `load_messages(path_or_docs) -> DataFrame`, `flag_dirty(df)` (menambah kolom `dirty_type`), `clean(df)`, `dq_report(df) -> DataFrame` (kolom `dirty_type`, `detected`) |
+| `src/etl/features.py` | `hourly(clean_df) -> DataFrame` per mesin per jam: `machine_id, ts_hour, vib_avg, vib_max, temp_avg, load_avg, parts_count` |
+| `src/etl/health.py` | `health_index(hourly_df) -> DataFrame` (tambah `hi`, `hi_status`) dan `rul(hourly_df) -> DataFrame` (`machine_id, rul_hours, slope, r2, alert`) sesuai Tugas 3 |
+| `src/etl/__init__.py` | berkas kosong |
 
-## Tugas 5: `src/etl/pipeline.py` dan `src/dags/cnc_pipeline.py`
-1. `extract_day(day)`: baca dari Mongo semua dokumen dengan `timestamp` pada hari itu (perbandingan teks, mis. `{"timestamp": {"$gte": "2026-11-30T00:00:00Z", "$lt": "2026-12-01T00:00:00Z"}}`) menjadi DataFrame lewat `load_messages`-mu.
-2. `flag_dirty`, lalu `clean`, lalu `dq_report`: simpan hasil hitung data kotor per hari dan per jenis ke tabel `dq_daily` di Postgres (buat sendiri dengan `CREATE TABLE IF NOT EXISTS`, kolom: tanggal, jenis, jumlah terdeteksi).
-3. `hourly(clean_df)`, `health_index`, dan RUL: muat ke `fact_machine_hourly` dan `fact_alert` (nama dan kolom mengikuti DDL Azzam) dengan upsert `INSERT ... ON CONFLICT (...) DO UPDATE`
-   supaya DAG bisa dijalankan ulang tanpa menggandakan data. Isi dimensi (`dim_machine`, `dim_time`, `dim_sensor`) lebih dulu bila masih kosong.
-4. DAG `cnc_pipeline` dengan jadwal harian (`@daily`), `catchup=True`, dan `start_date` 7 hari sebelum hari ini, sehingga data backfill 7 hari terproses otomatis.
-   Tugas berurutan: extract, quality, load fakta jam, load alert. Satu DAG lagi (opsional bila waktu cukup, jadwal tiap 15 menit) untuk menghitung ulang HI dan RUL pada data terbaru.
-5. Uji di laptopmu: `docker compose up -d mongo postgres airflow-init airflow-webserver airflow-scheduler`, muat data contoh ke Mongo (lihat bagian 6 di MULAI_DI_SINI), lalu buka http://localhost:8080 dan jalankan DAG-nya.
+Detail kolom dan aturan ada di Tugas 1 sampai 4 di atas. Selain kode, tugasmu: angka data quality dan hasil RUL untuk `laporan.md` (bagian 4 dan 5) dan refleksimu.
+Bila ada kolom yang perlu kamu ubah, kabari Rizky dulu supaya DAG tidak rusak.
 
-Hasil yang harus ada: DAG sukses untuk beberapa hari, `fact_machine_hourly` terisi, dan alert CNC-02 (RUL kurang dari 48 jam) muncul di `fact_alert`.
-Catatan: consumer Kafka ke Mongo sudah dibuat Rizky (`src/consumer/`), jadi kamu tidak perlu menulisnya.
-Kabari Rizky begitu DAG-mu ter-commit; Rizky menjalankannya di Mac mini pada data backfill 7 hari penuh.
+Draf lengkap modulmu (`dq.py`, `features.py`, `health.py`, tes, `run_sample.py`) sudah disiapkan Rizky dengan bantuan Claude Code di folder serah-terima
+(`PID-D-001-handoff/zahra`, dikirim Rizky lewat chat). Cara memakainya ada di `PID-D-001-handoff/README.md`. Kamu wajib membaca, menjalankan tes,
+memahami keputusan desainnya, lalu commit dari akunmu sendiri dan menyebutkannya jujur di bagian penggunaan AI.
