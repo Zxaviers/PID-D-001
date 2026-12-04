@@ -66,9 +66,115 @@ rpm 0 sampai 12000, beban 0 sampai 100 persen.
 **Data kotor yang disisipkan** (peluang per pesan): `out_of_range` 2 persen, `bad_status` 3 persen, `duplicate` 2 persen, `late` 3 persen (terlambat 5 sampai 90 detik, sebagian 400 detik).
 Setiap penyisipan dicatat di log kebenaran (`truth_log.jsonl`), dasar perhitungan "disisipkan vs tertangkap" di bagian 4.
 
-## 3. Star schema **[ISI: Azzam]**
-Diagram tabel (dim_machine, dim_sensor, dim_time, dim_failure_type, fact_machine_hourly, fact_alert), grain tiap tabel fakta, kunci, dan alasan pilihan.
-Tiga pertanyaan analitik dan query-nya (`src/sql/03_queries.sql`). Tabel operasional `rt_agg`, `rt_alert`, dan `dq_daily` berada di luar model dimensional; jelaskan alasannya.
+## 3. Star schema
+
+Warehouse memakai model dimensional (star schema) dengan empat tabel dimensi dan dua tabel fakta. Dua fakta berbagi dimensi `dim_machine` dan `dim_time`, sehingga pertanyaan downtime, alert, health index, dan availability bisa dijawab dari satu model yang konsisten. DDL ada di `src/sql/01_star_schema.sql`; master data pendukung ada di MySQL (`src/sql/02_master_mysql.sql`).
+
+**Diagram tabel.**
+
+```
+                 +---------------------+          +----------------------+
+                 |     dim_machine     |          |       dim_time       |
+                 |  PK machine_key     |          |  PK time_key         |
+                 |  UQ machine_id      |          |  UQ ts_hour          |
+                 +----------+----------+          +----------+-----------+
+                            |                                |
+        +-------------------+----------------+               |
+        |                                    |               |
++-------v--------+                 +---------v---------------+ |
+|   dim_sensor   |                 |  fact_machine_hourly    | |
+| PK sensor_key  |                 |  PK (machine_key,       |<+
+| FK machine_key |                 |      time_key)          |
+| UQ (device_id, |                 |  ukuran: vib, temp,     |
+|     machine_key)|                |  load, parts, menit,    |
++----------------+                 |  HI, RUL                |
+                                   +-------------------------+
+                                              |
++----------------------+          +-----------v-------------+
+|  dim_failure_type    |          |        fact_alert       |
+| PK failure_type_key  |<---------|  PK alert_key           |
+| UQ name              |          |  UQ (machine_key,       |
++----------------------+          |      time_key,          |
+                                  |      failure_type_key)  |
+                                  +-------------------------+
+```
+
+**Tabel dimensi dan fakta.**
+
+| Tabel | Jenis | Grain / isi | Kunci | Alasan |
+|---|---|---|---|---|
+| `dim_machine` | dimensi | satu baris per mesin (CNC-01..CNC-10) | PK `machine_key` (surrogate), UNIQUE `machine_id` | `machine_key` integer kecil dipakai sebagai FK fakta; `machine_id` kunci alami yang dipakai pemuat ETL untuk mencari kunci |
+| `dim_sensor` | dimensi | satu baris per perangkat per mesin | PK `sensor_key`, UNIQUE (`device_id`, `machine_key`), FK `machine_key` | satu perangkat bisa terkait lebih dari satu mesin (mis. `PRD-k`), jadi pasangan perangkat-mesin harus unik |
+| `dim_time` | dimensi | satu baris per jam penuh (UTC) | PK `time_key` = `YYYYMMDDHH`, UNIQUE `ts_hour` | kunci waktu berupa bilangan bulat yang dihitung langsung, tidak perlu lookup |
+| `dim_failure_type` | dimensi | jenis kegagalan/alert (`vibration_critical`, `temp_critical`, `maintenance_due`, `machine_down`) | PK `failure_type_key`, UNIQUE `name` | memisahkan teks jenis alert dari fakta, mengurangi duplikasi |
+| `fact_machine_hourly` | fakta | **1 mesin x 1 jam** | PK (`machine_key`, `time_key`) | satu baris per mesin per jam; PK gabungan sekaligus mencegah duplikasi saat ETL diulang |
+| `fact_alert` | fakta | **1 alert pada satu jam** | PK `alert_key`, UNIQUE (`machine_key`, `time_key`, `failure_type_key`) | satu alert dicatat saat kondisi mulai (onset), bukan tiap jam |
+
+**Grain dan kunci.** Grain `fact_machine_hourly` adalah satu mesin pada satu jam: seluruh ukuran (`vib_avg`, `temp_avg`, `load_avg`, `parts_count`, `run/idle/down_minutes`, `health_index`, `rul_hours`) berlaku untuk pasangan mesin-jam itu. Grain `fact_alert` adalah satu alert pada satu jam untuk satu jenis kegagalan; `UNIQUE (machine_key, time_key, failure_type_key)` membuat alert yang sama tidak tercatat dua kali ketika ETL diulang. `fact_machine_hourly` memakai PRIMARY KEY gabungan (`machine_key`, `time_key`) sehingga muatan ulang cukup di-upsert (`ON CONFLICT ... DO UPDATE`) tanpa menggandakan data — sifat idempoten yang penting karena DAG berjalan tiap jam dan boleh diulang.
+
+**Alasan `time_key = YYYYMMDDHH`.** Kunci waktu dihitung dari `ts_hour` (mis. 2026-12-03 14:00 UTC menjadi `2026120314`). Pemuat tidak perlu mencari kunci di `dim_time`; cukup menurunkan angka dari timestamp, lalu memakai `ON CONFLICT` bila baris dimensi sudah ada. `ts_hour` tetap disimpan dengan `UNIQUE` sebagai kunci alami untuk verifikasi. Indeks `ix_fmh_time` dan `ix_alert_time` mempercepat filter rentang waktu yang dipakai panel Grafana historis.
+
+**Alasan `dim_sensor` unik pada (`device_id`, `machine_key`) dan tabel `device_machine` di MySQL.** `PRD-k` (penghitung produksi) mencakup dua mesin (mis. `PRD-01` melayani CNC-01 dan CNC-02), sehingga satu `device_id` tidak cukup menjadi kunci tunggal. Karena itu `dim_sensor` unik pada pasangan (`device_id`, `machine_key`) dan di MySQL pemetaan perangkat ke mesin disimpan terpisah di `device_machine` (many-to-many).
+
+**Tabel operasional di luar model dimensional.** `rt_agg` dan `rt_alert` adalah agregat berjendela (1 dan 10 menit) yang ditulis Spark secara real-time, sedangkan `dq_daily` menyimpan metrik data quality harian dari ETL. Ketiganya bersifat operasional: grain-nya berbeda (jendela menit, bukan jam), masa simpannya pendek, dan isinya bukan fakta bisnis tentang mesin yang layak dimodelkan sebagai dimensi-ukuran. Karena itu sengaja tidak dimasukkan ke star schema; DDL-nya dibuat di skrip lain dan tidak memakai awalan `dim_`/`fact_`.
+
+**Tiga pertanyaan analitik** (`src/sql/03_queries.sql`):
+
+1. **Q1a — mesin dengan downtime terbanyak.** Menjumlahkan `down_minutes` per mesin dan mengurutkannya menurun.
+
+   ```sql
+   SELECT m.machine_id,
+          ROUND(SUM(f.down_minutes), 0) AS total_down_minutes,
+          ROUND(SUM(f.down_minutes) / 60.0, 1) AS total_down_hours
+   FROM fact_machine_hourly f
+   JOIN dim_machine m ON m.machine_key = f.machine_key
+   GROUP BY m.machine_id
+   ORDER BY total_down_minutes DESC
+   LIMIT 5;
+   ```
+
+2. **Q1b — mesin dengan alert terbanyak**, dipecah menurut jenis kegagalan. Menjawab mesin mana yang paling sering memicu alert dan jenis apa.
+
+   ```sql
+   SELECT m.machine_id,
+          t.name AS failure_type,
+          COUNT(*) AS jumlah_alert
+   FROM fact_alert a
+   JOIN dim_machine m ON m.machine_key = a.machine_key
+   JOIN dim_failure_type t ON t.failure_type_key = a.failure_type_key
+   GROUP BY m.machine_id, t.name
+   ORDER BY jumlah_alert DESC, m.machine_id;
+   ```
+
+3. **Q2 — tren health index rata-rata per hari per mesin.** Menunjukkan penurunan kondisi mesin dari hari ke hari (rata-rata dan nilai minimum).
+
+   ```sql
+   SELECT d.date,
+          m.machine_id,
+          ROUND(AVG(f.health_index), 1) AS avg_health_index,
+          ROUND(MIN(f.health_index), 1) AS min_health_index
+   FROM fact_machine_hourly f
+   JOIN dim_machine m ON m.machine_key = f.machine_key
+   JOIN dim_time d    ON d.time_key = f.time_key
+   GROUP BY d.date, m.machine_id
+   ORDER BY d.date, m.machine_id;
+   ```
+
+4. **Q3 — availability per mesin per hari.** `run_minutes` dibagi total menit teramati (`run + idle + down`) dalam persen; `NULLIF` mencegah pembagian nol pada hari tanpa data.
+
+   ```sql
+   SELECT d.date,
+          m.machine_id,
+          ROUND(100.0 * SUM(f.run_minutes)
+                / NULLIF(SUM(f.run_minutes + f.idle_minutes + f.down_minutes), 0), 1) AS availability_pct
+   FROM fact_machine_hourly f
+   JOIN dim_machine m ON m.machine_key = f.machine_key
+   JOIN dim_time d    ON d.time_key = f.time_key
+   GROUP BY d.date, m.machine_id
+   ORDER BY d.date, m.machine_id;
+   ```
+
+Ketiga berkas SQL sudah diuji di Docker lokal: skema membentuk 6 tabel, query berjalan tanpa error pada tabel kosong, dan master data MySQL berisi 10 mesin, 25 perangkat, 30 pemetaan perangkat-mesin, 4 ambang, serta 20 jadwal servis.
 
 ## 4. Data quality: disisipkan vs tertangkap
 
