@@ -2,8 +2,10 @@
 
 Baca dulu `docs/MULAI_DI_SINI.md` (persiapan Git dan data contoh).
 
-Folder milikmu: `src/etl/` (dan nanti `src/dags/`, `src/consumer/` bila waktunya cukup).
+Folder milikmu: `src/etl/` (hanya modul Python di bawah; DAG Airflow dan konsumer Kafka dikerjakan Rizky).
 Semua dikerjakan di laptop sendiri, tanpa Mac mini, memakai `data/sample/`.
+
+> **Status: draf kode sudah tersedia dari Rizky (di paket zip). Baca `BACA_DULU_ZAHRA.md` di paket lebih dulu; dokumen ini adalah spesifikasi di balik draf itu.**
 
 ## Tujuan
 Menulis modul Python yang (1) mendeteksi dan menangani 4 jenis data kotor, (2) menghitung health index (HI) dan sisa umur (RUL),
@@ -18,7 +20,7 @@ pip install pandas numpy pytest
 ```
 
 ## Tugas 1: Muat dan deteksi data kotor (`src/etl/dq.py`)
-Fungsi yang diminta (nama boleh disesuaikan, tulis docstring singkat):
+Fungsi yang diminta (nama fungsi dan kolom harus persis seperti ini karena DAG Airflow memanggilnya; tulis docstring singkat):
 
 1. `load_messages(path) -> DataFrame`: baca JSONL, ratakan `data.*` menjadi kolom (`vibration_rms_mms`, `peak_g`, `spindle_temp_c`,
    `rpm`, `load_pct`, `parts_count`, `status`). Ubah `timestamp` menjadi datetime UTC. Simpan urutan baris asli di kolom `arrival_idx`.
@@ -37,24 +39,27 @@ Fungsi yang diminta (nama boleh disesuaikan, tulis docstring singkat):
    Catatan: pesan duplikat dicatat di log dengan (`device_id`, `seq`) sama dengan aslinya.
 
 Hasil yang diharapkan di `week_900s.jsonl` (pesan per 15 menit):
-| Jenis | Disisipkan | Tertangkap yang diharapkan |
-|---|---|---|
-| `out_of_range` | 339 | semua (339) |
-| `bad_status` | 195 | semua (195) |
-| `duplicate` | 379 | semua (379) |
-| `late` | 596 | **jauh lebih sedikit (sekitar 142)** |
+| Jenis | Disisipkan | Tertangkap | Cocok dengan log (benar) | Salah tangkap |
+|---|---|---|---|---|
+| `out_of_range` | 339 | 343 | 339 | 0 |
+| `bad_status` | 195 | 198 | 195 | 0 |
+| `duplicate` | 379 | 379 | 379 | 0 |
+| `late` | 596 | **83** | 83 | 0 |
+
+Selisih kecil pada `out_of_range` dan `bad_status` (343 vs 339, 198 vs 195) terjadi karena pesan duplikat dari pesan yang sudah kotor ikut ditandai; kuncinya (`device_id`, `seq`) sama, jadi `benar` tetap penuh.
 
 Kolom `disisipkan` harus sama dengan `dirty_inserted` di `week_900s_meta.json`.
 
 Kenapa `late` jauh lebih sedikit: pesan terlambat hanya terlihat dari urutan `seq` bila keterlambatannya lebih lama dari jeda antar pesan
 perangkat itu. Di berkas ini jedanya 15 menit, sedangkan keterlambatan umumnya 5 sampai 90 detik, jadi sebagian besar pesan terlambat tetap
 masuk berurutan dan tidak bisa dikenali dari urutan kedatangan. Itu bukan kesalahan kodemu. Cobalah juga pada `last3h_30s.jsonl` (jeda 30 detik),
-bandingkan hasilnya, dan tulis penjelasannya di laporan. Pada sistem sebenarnya (1 pesan per detik) keterlambatan 5 sampai 90 detik pasti
+bandingkan hasilnya (di berkas itu 252 dari 329 pesan terlambat tertangkap), dan tulis penjelasannya di laporan. Pada sistem sebenarnya (1 pesan per detik) keterlambatan 5 sampai 90 detik pasti
 mengacaukan urutan, dan Spark memakai watermark untuk itu. Ini bahan analisis yang bagus untuk `laporan.md`.
 
 ## Tugas 2: Fitur per jam (`src/etl/features.py`)
-`hourly(clean_df) -> DataFrame` dengan satu baris per mesin per jam: rata-rata dan maksimum `vibration_rms_mms`, rata-rata `spindle_temp_c` dan `load_pct`,
-selisih `parts_count` (produksi per jam), dan menit RUN, IDLE, DOWN (hitung dari jumlah pesan dikali interval, atau dari durasi antar pesan).
+`hourly(clean_df) -> DataFrame` dengan satu baris per mesin per jam, kolom `machine_id, ts_hour, vib_avg, vib_max, temp_avg, load_avg, parts_count, run_minutes, idle_minutes, down_minutes`:
+rata-rata dan maksimum `vibration_rms_mms`, rata-rata `spindle_temp_c` dan `load_pct`,
+selisih `parts_count` (produksi per jam), dan menit RUN, IDLE, DOWN (jumlah pesan status dikali jeda tipikal antar pesan, maksimal 60 menit per jam).
 
 ## Tugas 3: Health index dan RUL (`src/etl/health.py`)
 **Health index** per mesin per jam, dari data bersih:
@@ -76,6 +81,10 @@ Status: HI di atas 70 = sehat, 40 sampai 70 = waspada, di bawah 40 = kritis.
 4. `RUL_jam = (7.1 - nilai_fit_sekarang) / slope`. Kalau `RUL_jam < 48`, tandai alert maintenance due.
 
 Catatan: data contoh `week_900s` berresolusi 15 menit, jadi tiap jam ada 4 pesan. Itu cukup untuk rata-rata per jam.
+
+**Dua aturan tambahan yang ditemukan saat menguji data contoh (draf sudah menerapkannya; kamu harus bisa menjelaskan alasannya):**
+- Regresi RUL hanya memakai jam yang menit IDLE ditambah DOWN-nya tidak lebih dari 10. Getaran turun saat mesin diam, jadi jam seperti itu merusak tren. Tanpa aturan ini R kuadrat CNC-02 hanya 0,16 (RUL "stabil"); dengan aturan ini 0,93 dan RUL sekitar 40 jam.
+- Jam saat mesin DOWN 30 menit atau lebih diberi HI = 0. Tanpa ini mesin yang sudah rusak malah ber-HI 100 karena getaran, suhu, dan bebannya rendah.
 
 ## Tugas 4: Tes (`src/etl/test_*.py`)
 Tulis tes pytest sederhana, minimal:
@@ -112,13 +121,13 @@ Kamu tidak perlu menyentuh Airflow, Docker, atau Postgres sama sekali. Jatahmu t
 | Berkas | Yang harus ada (nama fungsi dan kolom tepat, karena Rizky memanggilnya) |
 |---|---|
 | `src/etl/dq.py` | `load_messages(path_or_docs) -> DataFrame`, `flag_dirty(df)` (menambah kolom boolean `is_out_of_range`, `is_bad_status`, `is_duplicate`, `is_late`), `clean(df)`, `dq_report(df, truth_path=None) -> DataFrame` (kolom `jenis`, `tertangkap`; dengan log kebenaran ditambah `disisipkan`, `benar`, `salah_tangkap`, `terlewat`) |
-| `src/etl/features.py` | `hourly(clean_df) -> DataFrame` per mesin per jam: `machine_id, ts_hour, vib_avg, vib_max, temp_avg, load_avg, parts_count` |
+| `src/etl/features.py` | `hourly(clean_df) -> DataFrame` per mesin per jam: `machine_id, ts_hour, vib_avg, vib_max, temp_avg, load_avg, parts_count, run_minutes, idle_minutes, down_minutes` |
 | `src/etl/health.py` | `health_index(hourly_df) -> DataFrame` (tambah kolom `health_index` dan `hi_status`), `rul(hourly_df, as_of=None) -> DataFrame` (`machine_id, as_of, rul_hours, slope, r2, status, alert`), dan `rul_series(hourly_df)` (RUL tiap jam, dipakai DAG) sesuai Tugas 3 |
 | `src/etl/__init__.py` | berkas kosong |
 
 Detail kolom dan aturan ada di Tugas 1 sampai 4 di atas. Selain kode, tugasmu: angka data quality dan hasil RUL untuk `laporan.md` (bagian 4 dan 5) dan refleksimu.
 Bila ada kolom yang perlu kamu ubah, kabari Rizky dulu supaya DAG tidak rusak.
 
-Draf lengkap modulmu (`dq.py`, `features.py`, `health.py`, tes, `run_sample.py`) sudah disiapkan Rizky dengan bantuan Claude Code di folder serah-terima
-(`PID-D-001-handoff/zahra`, dikirim Rizky lewat chat). Cara memakainya ada di `PID-D-001-handoff/README.md`. Kamu wajib membaca, menjalankan tes,
+Draf lengkap modulmu (`dq.py`, `features.py`, `health.py`, tes, `run_sample.py`) sudah disiapkan Rizky dengan bantuan Claude Code di paket zip yang dikirim Rizky.
+Cara memakainya ada di `BACA_DULU_ZAHRA.md` di dalam paket itu. Kamu wajib membaca, menjalankan tes,
 memahami keputusan desainnya, lalu commit dari akunmu sendiri dan menyebutkannya jujur di bagian penggunaan AI.

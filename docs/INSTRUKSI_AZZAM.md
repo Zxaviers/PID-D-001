@@ -2,12 +2,14 @@
 
 Baca dulu `docs/MULAI_DI_SINI.md` (persiapan Git dan data contoh).
 
-Folder milikmu: `src/sql/`, `src/dashboard/`, `config/scenario.yaml`, `laporan.md`, `slides.pdf`.
+Folder milikmu: `src/sql/`, `laporan.md`, `slides.pdf`, dan mempelajari `config/scenario.yaml` (dashboard Grafana dikerjakan Rizky).
 Semua dikerjakan di laptop sendiri, tanpa Mac mini. Docker Desktop dipakai hanya untuk menguji SQL.
 
 ## Tujuan
 Menyiapkan skema database (MySQL untuk master data, PostgreSQL untuk data warehouse), menyetel skenario simulator, dan menulis laporan
-sedikit demi sedikit. Panel Grafana dikerjakan setelah Rizky memberi kabar bahwa warehouse sudah terisi di Mac mini.
+sedikit demi sedikit. Dashboard Grafana dikerjakan Rizky.
+
+> **Status: draf kode sudah tersedia dari Rizky (di paket zip). Baca `BACA_DULU_AZZAM.md` di paket lebih dulu; dokumen ini adalah spesifikasi di balik draf itu.**
 
 ## Urutan pengerjaan
 Kerjakan berurutan. Tugas 1 paling mendesak karena Zahra dan Rizky menunggu skema ini.
@@ -34,6 +36,7 @@ docker exec -i pg-test psql -U postgres < src/sql/01_star_schema.sql
 docker exec -it pg-test psql -U postgres -c "\dt"
 # selesai: docker rm -f pg-test
 ```
+Di PowerShell tanda `<` tidak berlaku; pakai `Get-Content src\sql\01_star_schema.sql -Raw | docker exec -i pg-test psql -U postgres`. Perintah lengkap yang sudah diuji ada di `BACA_DULU_AZZAM.md`.
 Selesai bila semua tabel terbentuk tanpa error. Commit, push, lalu kabari Zahra dan Rizky.
 
 ### Tugas 2: Master data MySQL (`src/sql/02_master_mysql.sql`)
@@ -58,21 +61,17 @@ Syaratnya: CNC-01 (mesin A) rusak di hari ke-6, CNC-02 (mesin B) masih RUN denga
 Kalau mengubah, beri tahu Rizky supaya data contoh dibuat ulang. Kamu harus bisa menjelaskan arti tiap parameter saat tanya jawab.
 
 ### Tugas 5: Laporan dicicil (`laporan.md`)
-Buat berkas `laporan.md` di akar repo dengan bagian berikut. Isi bertahap, jangan menunggu minggu terakhir:
-1. Diagram arsitektur dan penjelasan alur (ambil dari dokumen proposal W1).
-2. Daftar perangkat dan skema pesan (isi sudah ada di `README.md` dan proposal).
-3. Star schema (dari Tugas 1, sertakan diagram tabel dan penjelasan grain).
-4. Ringkasan data quality (disisipkan vs tertangkap): diisi dari hasil Zahra.
-5. Hasil tantangan signature (HI dan RUL): diisi dari hasil Zahra.
-6. Tiga temuan berbasis data: diisi setelah warehouse terisi.
-7. Pernyataan penggunaan AI: kumpulkan dari semua anggota (alat apa, bagian mana). Contoh awal: Rizky memakai Claude Code untuk kerangka repo, simulator, dan compose; kerangka itu diadaptasi dari modul praktikum PID.
+`laporan.md` sudah ada kerangkanya di akar repo (bagian 1, 2, 8, dan 9 sudah diisi Rizky dari sisi infrastruktur). Isi bertahap, jangan menunggu minggu terakhir. Bagianmu:
+- **Bagian 3** (star schema): diagram tabel, grain, kunci, dan alasan pilihan (dari Tugas 1), plus tiga query dari Tugas 3.
+- **Bagian 6** (tiga temuan berbasis data): setelah warehouse terisi dan dashboard jalan.
+- **Bagian 9** (penggunaan AI): isi baris Azzam. Bagian 4 dan 5 diisi Zahra, bagian 7 diisi Rizky.
 
-### Tugas 6 (setelah Rizky memberi kabar): Grafana, slide, video
+### Tugas 6: Slide
 - Slide (`slides.pdf`): dikerjakan setelah semua komponen dibekukan. Grafana dan video diambil alih Rizky (lihat pembaruan 4 Des di bawah).
 
 ## Hasil yang harus ada saat selesai (tahap sekarang)
 1. `src/sql/01_star_schema.sql`, `02_master_mysql.sql`, `03_queries.sql` ter-commit atas akunmu, dan sudah dicoba di Docker lokal.
-2. `laporan.md` dengan bagian 1, 2, dan 3 terisi.
+2. `laporan.md` bagian 3 terisi (bagian 6 menyusul setelah warehouse terisi).
 3. Kamu bisa menjelaskan tiap tabel dan kolom, dan kenapa grain `fact_machine_hourly` adalah mesin per jam.
 
 
@@ -93,6 +92,6 @@ Jatahmu: **`01_star_schema.sql` (paling mendesak, malam ini), `02_master_mysql.s
 
 Slide: kerangka diberikan Rizky setelah sistem beku; kamu mengisi penjelasan skema dan data warehouse.
 
-Draf lengkap `01_star_schema.sql`, `02_master_mysql.sql`, dan `03_queries.sql` sudah disiapkan Rizky dengan bantuan Claude Code di folder serah-terima
-(`PID-D-001-handoff/azzam`, dikirim Rizky lewat chat). Cara memakainya ada di `PID-D-001-handoff/README.md`. Kamu wajib membaca, menguji,
+Draf lengkap `01_star_schema.sql`, `02_master_mysql.sql`, dan `03_queries.sql` sudah disiapkan Rizky dengan bantuan Claude Code di paket zip yang dikirim Rizky.
+Cara memakainya ada di `BACA_DULU_AZZAM.md` di dalam paket itu. Kamu wajib membaca, menguji,
 memahami keputusan desainnya, lalu commit dari akunmu sendiri dan menyebutkannya jujur di bagian penggunaan AI. Tugas 4 (skenario) sudah beres: cukup dipelajari.
