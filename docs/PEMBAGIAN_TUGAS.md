@@ -14,6 +14,6 @@ Tugas bersama: uji `docker compose up` di mesin selain Mac mini (reprodusibilita
 
 Dokumen perencanaan lengkap (45 tugas dan urutannya) ada di dokumen To-Do dan spreadsheet tracker kelompok.
 
-**Pembaruan 4 Des (tenggat repo final 6 Des):** Rizky mengambil alih DAG Airflow, `src/etl/pipeline.py`, konsumer Kafka, semua dashboard Grafana, dan perekaman video demo.
+**Pembaruan 4 Des (tenggat repo final 6 Des):** Rizky mengambil alih DAG Airflow, `src/etl/pipeline.py`, konsumer Kafka, dan semua dashboard Grafana. Video demo direkam Zahra (panduan: `docs/PANDUAN_VIDEO_ZAHRA.md`).
 Zahra tinggal `dq.py`, `features.py`, `health.py`, tes, dan analisis di laporan. Azzam tinggal DDL, master MySQL, query warehouse, laporan, dan slide.
 Commit, refleksi, dan tanya jawab tetap per orang.

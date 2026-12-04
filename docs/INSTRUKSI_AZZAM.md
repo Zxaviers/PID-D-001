@@ -78,7 +78,7 @@ Kalau mengubah, beri tahu Rizky supaya data contoh dibuat ulang. Kamu harus bisa
 ---
 # Pembaruan 4 Des: Grafana, slide kerangka, dan video diambil alih Rizky
 
-Untuk mengejar tenggat 6 Des, **semua panel Grafana (real-time dan historis) dan perekaman video demo dikerjakan Rizky** (butuh Mac mini). Kamu tidak perlu membuat dashboard.
+Untuk mengejar tenggat 6 Des, **semua panel Grafana (real-time dan historis) dikerjakan Rizky**, dan **video demo direkam Zahra** (lihat `docs/PANDUAN_VIDEO_ZAHRA.md`). Kamu tidak perlu membuat dashboard. Penyuntingan video dan slide tetap bisa kamu bantu.
 Jatahmu: **`01_star_schema.sql` (paling mendesak, malam ini), `02_master_mysql.sql`, `03_queries.sql`, `laporan.md`, dan slide.**
 
 ## Aturan agar DDL-mu langsung terpasang di sistem
