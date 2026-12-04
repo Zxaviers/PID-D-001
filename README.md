@@ -6,8 +6,8 @@ dan dashboard Grafana. Seluruhnya berjalan lokal dengan Docker Compose, satu per
 
 Kelompok: Azzam Galen Crosdiyanto, Zahra Azalea Siregar, Rizky Mardhani.
 
-> Status: infrastruktur (compose, simulator, bridge, consumer, Spark) sudah ditulis; pengujian penuh di Docker, ETL Airflow,
-> star schema, dan dashboard masih dikerjakan. Dokumen ini diperbarui seiring pengerjaan.
+> Status: seluruh pipeline (simulator, MQTT, Kafka, Spark, Mongo, ETL Airflow, star schema PostgreSQL, Grafana) sudah diuji dari awal
+> di Docker Windows dan Mac mini (Apple Silicon). Yang masih diselesaikan: laporan, slide, dan video demo.
 
 ## Arsitektur
 ```

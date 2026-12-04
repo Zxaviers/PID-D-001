@@ -2,7 +2,7 @@
 
 Topik 2, Varian A. Kelompok: Rizky Mardhani (koordinator), Zahra Azalea Siregar, Azzam Galen Crosdiyanto.
 
-> Status kerangka: bagian 1, 2, 3, dan 8 sudah diisi dari sisi infrastruktur (Rizky). Bagian bertanda **[ISI]** diisi pemiliknya.
+> Status: bagian 1 sampai 5, 8, dan 9 sudah terisi. Bagian bertanda **[ISI]** menunggu pemiliknya.
 > Bagian 4 sampai 7 butuh hasil dari sistem yang berjalan, jadi diisi setelah semua komponen jadi.
 
 ## 1. Arsitektur dan alur data
@@ -255,7 +255,9 @@ Tangkapan layar dan penjelasan setiap panel Grafana (`src/dashboard/cnc_overview
 5. Bila port 3306 atau 5432 sudah dipakai, ubah `MYSQL_PORT` dan `POSTGRES_PORT` di `.env`.
 
 Yang sudah diuji: seluruh stack dinaikkan dari nol di Docker (Windows), alur data lengkap berjalan, restart tiap tahap tidak menggandakan data, dan DAG sukses.
-**[ISI: setelah uji di mesin lain dan Mac mini]**
+Pengujian kedua di Mac mini (Apple Silicon, arm64, Docker Desktop 10 GB): repo dikloning dari commit terbaru, `docker compose down -v` lalu `up -d --build`; skema star schema terpasang otomatis dari `src/sql/`, backfill 7 hari selesai dalam sekitar satu menit, DAG `cnc_pipeline` sukses dan mengisi 1.680 baris `fact_machine_hourly` untuk 10 mesin beserta alert CNC-01 dan CNC-02.
+Pada jaringan yang memakai proxy (jaringan kampus), image perlu mengikuti proxy Docker Desktop; Dockerfile Spark sudah meneruskan proxy itu ke JVM.
+**[ISI: hasil uji di laptop Zahra atau Azzam dari clone bersih]**
 
 ## 9. Pernyataan penggunaan AI
 Alat AI yang digunakan Zahra: Copilot SDK di VS Code. Draf `src/sql` milik Azzam disiapkan dengan bantuan Claude Code.
