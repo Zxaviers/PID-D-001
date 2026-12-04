@@ -70,15 +70,70 @@ Setiap penyisipan dicatat di log kebenaran (`truth_log.jsonl`), dasar perhitunga
 Diagram tabel (dim_machine, dim_sensor, dim_time, dim_failure_type, fact_machine_hourly, fact_alert), grain tiap tabel fakta, kunci, dan alasan pilihan.
 Tiga pertanyaan analitik dan query-nya (`src/sql/03_queries.sql`). Tabel operasional `rt_agg`, `rt_alert`, dan `dq_daily` berada di luar model dimensional; jelaskan alasannya.
 
-## 4. Data quality: disisipkan vs tertangkap **[ISI: Zahra, angka dari `src/etl/run_sample.py`]**
-Tabel per jenis (`disisipkan`, `tertangkap`, `benar`, `salah_tangkap`, `terlewat`) pada `week_900s` dan `last3h_30s`, dan penjelasan selisih,
-terutama mengapa `late` hanya sebagian tertangkap pada data berjeda 15 menit (keterlambatan 5 sampai 90 detik tidak mengubah urutan `seq`).
-Kaitkan dengan watermark Spark pada sistem real-time.
+## 4. Data quality: disisipkan vs tertangkap
 
-## 5. Tantangan signature: health index dan RUL **[ISI: Zahra]**
-Rumus HI (bobot 0,5 getaran, 0,3 suhu, 0,2 beban; referensi sehat dan titik kritis per komponen), status (di atas 70 sehat, 40 sampai 70 waspada, di bawah 40 kritis).
-Metode RUL: regresi linear atas rata-rata getaran per jam selama 48 jam, syarat minimal 36 titik, slope positif, R kuadrat minimal 0,6, alert bila RUL di bawah 48 jam.
-Hasil CNC-01, CNC-02, CNC-03, dan keputusan desain (jam IDLE dikeluarkan dari regresi; jam DOWN diberi HI 0) beserta bukti angka sebelum dan sesudah.
+Angka di tabel didapat dengan membandingkan data hasil deteksi dengan truth log. Pencocokannya memakai `device_id`, `seq`, dan jenis data kotor. Jumlah `disisipkan` sesuai dengan `dirty_inserted` di metadata.
+
+| Dataset | Jenis | Disisipkan | Tertangkap | Benar | Salah tangkap | Terlewat |
+|---|---|---:|---:|---:|---:|---:|
+| `week_900s` | out_of_range | 339 | 343 | 339 | 0 | 0 |
+| `week_900s` | bad_status | 195 | 198 | 195 | 0 | 0 |
+| `week_900s` | duplicate | 379 | 379 | 379 | 0 | 0 |
+| `week_900s` | late | 596 | 83 | 83 | 0 | 513 |
+| `last3h_30s` | out_of_range | 168 | 170 | 168 | 0 | 0 |
+| `last3h_30s` | bad_status | 104 | 107 | 104 | 0 | 0 |
+| `last3h_30s` | duplicate | 222 | 222 | 222 | 0 | 0 |
+| `last3h_30s` | late | 329 | 252 | 252 | 0 | 77 |
+
+Jumlah tangkapan `out_of_range` dan `bad_status` sedikit lebih besar daripada jumlah yang disisipkan. Penyebabnya, pesan duplikat dari pesan kotor ikut memiliki nilai yang salah. Pesan tambahan itu tetap cocok dengan truth log, jadi tidak dihitung sebagai salah tangkap.
+
+Pesan terlambat ditandai jika `seq`-nya lebih kecil daripada `seq` terbesar yang sudah datang dari perangkat yang sama. Baris duplikat tidak dihitung sebagai `late`; salinan ulang itu sudah dikategorikan sebagai `duplicate` dan tidak menambah tangkapan `late`. Pada `week_900s`, pesan dikirim tiap 15 menit, sedangkan keterlambatannya biasanya hanya 5–90 detik. Akibatnya, banyak pesan terlambat masih datang sebelum pesan berikutnya dan urutan `seq` terlihat normal. Hanya 83 dari 596 pesan terlambat yang bisa dideteksi. Pada `last3h_30s`, jarak pesannya 30 detik, jadi lebih banyak pesan terlambat datang setelah pesan berikutnya. Sebanyak 252 dari 329 berhasil dideteksi. Perbedaan ini berasal dari jarak pengiriman data, bukan kesalahan hitung.
+
+Di sistem real-time, pesan dikirim setiap detik, jadi keterlambatan 5–90 detik lebih mudah mengubah urutan kedatangan. Spark memakai watermark untuk memberi waktu tambahan bagi pesan yang terlambat. Jika pesan baru datang setelah batas watermark, pesan itu mungkin tidak lagi masuk ke hasil agregat.
+
+## 5. Tantangan signature: health index dan RUL
+
+HI dihitung untuk setiap mesin pada setiap jam. Makin besar nilai sensor dibanding kondisi sehat, makin besar penalti yang diberikan:
+`P = clamp((nilai - referensi_sehat) / (titik_kritis - referensi_sehat) * 100, 0, 100)`.
+Setelah itu, `HI = 100 - (0,5*Pv + 0,3*Pt + 0,2*Pl)`.
+
+| Sensor | Bobot | Kondisi sehat | Titik kritis |
+|---|---:|---:|---:|
+| Getaran (rata-rata per jam) | 0,5 | 2,0 mm/s | 7,1 mm/s |
+| Suhu spindle | 0,3 | 60 C | 90 C |
+| Beban | 0,2 | 70% | 100% |
+
+HI di atas 70 berarti sehat, 40–70 berarti waspada, dan di bawah 40 berarti kritis.
+Kalau nilai sensor untuk suatu komponen kosong, penalti komponen itu dianggap 0. Jadi nilai kosong tidak menurunkan HI.
+
+RUL memperkirakan berapa jam lagi sampai getaran mencapai 7,1 mm/s. Perhitungannya memakai regresi linear dari rata-rata getaran per jam selama 48 jam terakhir. Dibutuhkan minimal 36 jam data yang layak, tren harus naik, dan R kuadrat harus minimal 0,6. Rumusnya `(7,1 - getaran_perkiraan_sekarang) / slope`. Jika hasilnya di bawah 48 jam, sistem memberi alert maintenance.
+
+### HI rata-rata per hari (`week_900s`)
+
+| Tanggal UTC | CNC-01 | CNC-02 | CNC-03 |
+|---|---:|---:|---:|
+| 2026-11-26 | 98,8 | 99,9 | 100,0 |
+| 2026-11-27 | 90,9 | 96,0 | 100,0 |
+| 2026-11-28 | 81,2 | 90,6 | 95,8 |
+| 2026-11-29 | 69,2 | 83,4 | 100,0 |
+| 2026-11-30 | 56,9 | 79,5 | 100,0 |
+| 2026-12-01 | 23,3 | 69,4 | 100,0 |
+| 2026-12-02 | 0,0 | 64,7 | 100,0 |
+| 2026-12-03 | 100,0 | 55,3 | 100,0 |
+
+CNC-01 memiliki 36 jam dengan `down_minutes >= 30`. Jika hanya memakai nilai sensor, HI pada jam-jam itu menjadi 100 karena getaran dan suhu rendah saat mesin mati. Aturan DOWN mengubah HI menjadi 0, supaya mesin yang berhenti tidak terlihat sehat. Baris 2026-12-03 hanya berisi jam 00:00 dan datanya belum lengkap; saat itu baru ada satu pesan dan tercatat 15 menit DOWN. Karena belum mencapai ambang 30 menit, HI dihitung dari sensor dan menjadi 100. Ini bukan berarti mesin sudah pulih. DAG Airflow hanya memproses jam yang sudah penuh.
+
+### RUL pada waktu terakhir (2026-12-03 00:00 UTC)
+
+| Mesin | Titik valid dari 48 jam | Slope | R kuadrat | RUL | Status / alert |
+|---|---:|---:|---:|---:|---|
+| CNC-01 | 8 | — | — | stabil (data kurang) | stabil / tidak ada |
+| CNC-02 | 38 | 0,026749 | 0,931550 | 40,1 jam | terhitung / ada |
+| CNC-03 | 40 | -0,001186 | 0,054139 | stabil | stabil / tidak ada |
+
+Jam dengan total IDLE dan DOWN lebih dari 10 menit tidak dipakai untuk regresi. Saat mesin diam, getaran bisa turun dan membuat tren terlihat lebih baik dari kondisi sebenarnya. Pada CNC-02, jika jam IDLE tetap dipakai (tetapi jam DOWN tetap dikeluarkan), ada 46 titik dan R kuadrat hanya 0,173044. Nilai ini tidak memenuhi syarat 0,6, jadi RUL tidak bisa dihitung. Setelah jam IDLE dan DOWN dikeluarkan, tersisa 38 titik. R kuadrat naik menjadi 0,931550 dan RUL menjadi 40,1 jam, sehingga alert aktif.
+
+CNC-01 hanya punya 8 titik valid dari 48 jam terakhir, kurang dari syarat 36 titik, jadi RUL-nya stabil. CNC-03 juga tidak mendapat alert: tren getarannya tidak naik (slope -0,001186) dan R kuadratnya hanya 0,054139. Rata-rata HI CNC-03 tetap tinggi, yaitu 95,8–100,0.
 
 ## 6. Tiga temuan berbasis data **[ISI: Azzam, setelah warehouse terisi]**
 Tiga temuan dari query dan dashboard, masing-masing dengan angka dan tangkapan layar.
@@ -97,12 +152,12 @@ Yang sudah diuji: seluruh stack dinaikkan dari nol di Docker (Windows), alur dat
 **[ISI: setelah uji di mesin lain dan Mac mini]**
 
 ## 9. Pernyataan penggunaan AI
-Alat: Claude Code (Anthropic).
+Alat AI yang digunakan Zahra: Copilot SDK di VS Code.
 
 | Bagian | Peran AI | Yang dilakukan manusia |
 |---|---|---|
 | Kerangka repo, simulator, bridge, consumer, job Spark, docker-compose, pipeline ETL, DAG, dashboard Grafana | AI menulis draf dan menjalankan pengujian di Docker | Rizky menentukan arsitektur dan skenario, meninjau hasil, dan menjalankan di lingkungan sendiri |
-| Draf modul data quality, fitur, HI dan RUL (`src/etl`) | AI menulis draf awal dan tes | **[ISI: Zahra, apa yang dipelajari, diubah, dan dijelaskan sendiri]** |
+| Draf modul data quality, fitur, HI dan RUL (`src/etl`) | Copilot SDK di VS Code membantu memeriksa dan memperbaiki kode, menambah tes, serta menyiapkan penjelasan hasil | Zahra mempelajari, menguji, dan menyesuaikan draf, lalu memeriksa angka pada data contoh |
 | Draf skema star schema, master data, query (`src/sql`) | AI menulis draf awal | **[ISI: Azzam, apa yang dipelajari, diubah, dan dijelaskan sendiri]** |
 
 Kerangka simulator dan compose dasar diadaptasi dari modul praktikum PID (Kafka KRaft, bridge MQTT ke Kafka). Semua anggota harus bisa menjelaskan komponen yang di-commit atas akunnya.
