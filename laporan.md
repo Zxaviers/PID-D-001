@@ -258,12 +258,12 @@ Yang sudah diuji: seluruh stack dinaikkan dari nol di Docker (Windows), alur dat
 **[ISI: setelah uji di mesin lain dan Mac mini]**
 
 ## 9. Pernyataan penggunaan AI
-Alat AI yang digunakan Zahra: Copilot SDK di VS Code.
+Alat AI yang digunakan Zahra: Copilot SDK di VS Code. Draf `src/sql` milik Azzam disiapkan dengan bantuan Claude Code.
 
 | Bagian | Peran AI | Yang dilakukan manusia |
 |---|---|---|
 | Kerangka repo, simulator, bridge, consumer, job Spark, docker-compose, pipeline ETL, DAG, dashboard Grafana | AI menulis draf dan menjalankan pengujian di Docker | Rizky menentukan arsitektur dan skenario, meninjau hasil, dan menjalankan di lingkungan sendiri |
 | Draf modul data quality, fitur, HI dan RUL (`src/etl`) | Copilot SDK di VS Code membantu memeriksa dan memperbaiki kode, menambah tes, serta menyiapkan penjelasan hasil | Zahra mempelajari, menguji, dan menyesuaikan draf, lalu memeriksa angka pada data contoh |
-| Draf skema star schema, master data, query (`src/sql`) | AI menulis draf awal | **[ISI: Azzam, apa yang dipelajari, diubah, dan dijelaskan sendiri]** |
+| Draf skema star schema, master data, query (`src/sql`) | Claude Code menulis draf awal | Saya membaca ulang ketiga berkas, menguji DDL dan query di Docker lokal (PostgreSQL 16 dan MySQL), memastikan 6 tabel, master data (10 mesin, 25 perangkat), dan tiga query berjalan tanpa error, lalu mempelajari keputusan desain (grain, PK gabungan, `time_key`, `device_machine`) agar bisa dijelaskan sendiri saat tanya jawab. |
 
 Kerangka simulator dan compose dasar diadaptasi dari modul praktikum PID (Kafka KRaft, bridge MQTT ke Kafka). Semua anggota harus bisa menjelaskan komponen yang di-commit atas akunnya.
