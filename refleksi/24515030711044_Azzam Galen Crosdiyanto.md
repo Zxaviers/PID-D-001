@@ -1,0 +1,11 @@
+# Refleksi Azzam Galen Crosdiyanto
+
+**NIM:** 24515030711044
+
+Dalam tugas ini, saya mengerjakan skema database untuk pipeline predictive maintenance CNC: star schema PostgreSQL (`01_star_schema.sql`), master data MySQL (`02_master_mysql.sql`), dan tiga query analitik (`03_queries.sql`), lalu menuliskannya di bagian 3 laporan. Saya belajar bahwa model dimensional bukan sekadar membuat tabel, tetapi memilih grain yang tepat. `fact_machine_hourly` saya tetapkan satu mesin per satu jam karena hampir semua pertanyaan (downtime, health index, availability) dijawab pada tingkat itu, sedangkan `fact_alert` dicatat per alert pada saat kondisinya mulai, bukan setiap jam, supaya jumlah alert tidak membengkak.
+
+Hal yang paling saya pahami adalah pentingnya kunci untuk pemuatan ulang. PRIMARY KEY gabungan (`machine_key`, `time_key`) pada tabel fakta membuat ETL yang berjalan tiap jam bisa di-upsert tanpa menggandakan data. Saya juga mengerti alasan `time_key` dibuat `YYYYMMDDHH`: pemuat bisa menurunkan kunci waktu langsung dari timestamp tanpa mencari ke tabel dimensi. Untuk `dim_sensor`, karena perangkat `PRD-k` melayani dua mesin, keunikan harus pada pasangan (`device_id`, `machine_key`), dan di MySQL pemetaannya dipisah ke tabel `device_machine`. Saya juga belajar membedakan tabel analitik dari tabel operasional seperti `rt_agg`, `rt_alert`, dan `dq_daily` yang grain dan tujuannya berbeda sehingga tidak masuk star schema.
+
+Saya menguji seluruh SQL di Docker lokal. Skema PostgreSQL membentuk enam tabel, tiga query berjalan tanpa error, dan master data MySQL berisi 10 mesin, 25 perangkat, 30 pemetaan perangkat-mesin, 4 ambang, serta 20 jadwal servis. Menguji di container membuat saya lebih teliti: saya harus memastikan berkas bisa dijalankan berulang (aman karena `IF NOT EXISTS` dan `ON DUPLICATE KEY`), bukan hanya sekali.
+
+Draf awal `src/sql` disiapkan dengan bantuan Claude Code. Saya membaca ulang, menguji, dan mempelajari keputusan desainnya agar bisa menjelaskan sendiri saat tanya jawab, bukan hanya menerima keluaran alat. Jika tugas ini dilanjutkan, saya ingin menguji query dengan data hasil backfill penuh dan memastikan hasilnya cocok dengan panel dashboard, serta membandingkan performa query setelah volume data bertambah.
