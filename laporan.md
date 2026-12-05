@@ -244,8 +244,26 @@ CNC-01 hanya punya 8 titik valid dari 48 jam terakhir, kurang dari syarat 36 tit
 ## 6. Tiga temuan berbasis data **[ISI: Azzam, setelah warehouse terisi]**
 Tiga temuan dari query dan dashboard, masing-masing dengan angka dan tangkapan layar.
 
-## 7. Dashboard dan demo **[ISI: Rizky setelah sistem beku]**
-Tangkapan layar dan penjelasan setiap panel Grafana (`src/dashboard/cnc_overview.json`) serta alur demo video.
+## 7. Dashboard dan demo
+Dashboard **CNC Predictive Maintenance** (`src/dashboard/cnc_overview.json`) dimuat otomatis oleh Grafana lewat provisioning, dengan rentang waktu bawaan 8 hari. Sumber datanya satu: PostgreSQL `dwh`. Sembilan panelnya terbagi dua kelompok.
+
+**Real-time (dari Spark, tabel `rt_agg` dan `rt_alert`)**
+- *Getaran real-time (rata-rata 1 menit)*: garis tiap mesin; naik tajam bila getaran memburuk.
+- *Alert real-time (Spark)*: baris alert saat rata-rata getaran 1 menit melewati 7,1 mm/s atau suhu melewati 90 derajat. Tabel ini kosong bila tidak ada mesin yang melewati ambang saat itu.
+
+**Historis (dari Airflow, star schema)**
+- *Health index per mesin (jam)*: CNC-01 turun sampai 0 saat mati; CNC-02 turun perlahan sampai sekitar 52; mesin lain tetap 100.
+- *Sisa umur (RUL, jam) dari tren getaran*: hanya mesin dengan tren naik yang tergambar (CNC-02 sekitar 41 jam).
+- *Alert historis (warehouse)*: `maintenance_due` untuk CNC-01 dan CNC-02, dan `machine_down` untuk CNC-01.
+- *Total downtime per mesin (jam)*, *Availability per mesin (%)*, dan *Produksi per mesin (pcs per jam)*: CNC-01 menonjol dengan downtime 40,8 jam dan availability 73,2 persen.
+- *Kualitas data harian*: jumlah data kotor yang tertangkap per jenis dan persentasenya dari `dq_daily`.
+
+![Health index dan RUL](docs/img/dashboard_hi_rul.png)
+![Alert historis dan kualitas data](docs/img/dashboard_alert_dq.png)
+![Getaran real-time dan alert Spark](docs/img/dashboard_realtime.png)
+
+**Alur demo (video, maksimal 5 menit).** Pembuka dan arsitektur; data mengalir real-time (layanan berjalan, panel getaran dan alert Spark); orkestrasi di Airflow (DAG empat tugas hijau); data quality (bagian 4); HI dan RUL (bagian 5) termasuk CNC-02 yang diperkirakan perlu perawatan dan CNC-03 yang aman walau berlonjak; penutup dengan satu perintah `docker compose up`.
+Video: **[ISI: tautan atau nama berkas video]**.
 
 ## 8. Reprodusibilitas
 1. Prasyarat: Docker dan Docker Compose, RAM Docker minimal 8 GB, internet saat pertama kali membangun image.
@@ -261,7 +279,7 @@ Pengujian ketiga di Windows 11 (Docker Desktop 29.10, 12 GB): repo dikloning bar
 **[ISI: hasil uji di laptop Zahra atau Azzam, bila ada]**
 
 ## 9. Pernyataan penggunaan AI
-Alat AI yang digunakan Zahra: Copilot SDK di VS Code. Draf `src/sql` milik Azzam disiapkan dengan bantuan Claude Code.
+Alat AI yang digunakan Rizky: Claude Code. Alat AI yang digunakan Zahra: Copilot SDK di VS Code. Draf awal `src/etl` (Zahra) dan `src/sql` (Azzam) disiapkan Rizky dengan bantuan Claude Code, lalu diberikan kepada masing-masing untuk dibaca, diuji, diubah, dan di-commit dari akun sendiri.
 
 | Bagian | Peran AI | Yang dilakukan manusia |
 |---|---|---|
