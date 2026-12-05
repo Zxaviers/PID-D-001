@@ -241,8 +241,35 @@ Jam dengan total IDLE dan DOWN lebih dari 10 menit tidak dipakai untuk regresi. 
 
 CNC-01 hanya punya 8 titik valid dari 48 jam terakhir, kurang dari syarat 36 titik, jadi RUL-nya stabil. CNC-03 juga tidak mendapat alert: tren getarannya tidak naik (slope -0,001186) dan R kuadratnya hanya 0,054139. Rata-rata HI CNC-03 tetap tinggi, yaitu 95,8–100,0.
 
-## 6. Tiga temuan berbasis data **[ISI: Azzam, setelah warehouse terisi]**
-Tiga temuan dari query dan dashboard, masing-masing dengan angka dan tangkapan layar.
+## 6. Tiga temuan berbasis data
+
+Angka berikut diambil dari gudang data (`fact_machine_hourly`, `fact_alert`, `dq_daily`) setelah DAG `cnc_pipeline` berjalan: 1.680 baris untuk 10 mesin, 27 November sampai 4 Desember 2026. Query yang dipakai ada di `src/sql/03_queries.sql` dan di akhir bagian ini; tangkapan layar dashboard yang mendukung ada di bagian 7.
+
+**Temuan 1: satu mesin menyumbang hampir semua downtime.** CNC-01 mati selama 40,8 jam dengan availability 73,2 persen, sedangkan sembilan mesin lain hanya 1,6 sampai 1,9 jam dengan availability 94 sampai 96 persen. Produksi CNC-01 sebanyak 11.516 pcs, sekitar 4.000 pcs di bawah mesin lain yang rata-rata 15.300 pcs. Artinya kerugian produksi terkonsentrasi pada mesin yang gagal, sehingga perawatan sebaiknya diprioritaskan ke mesin yang tren kesehatannya menurun.
+
+**Temuan 2: getaran rata-rata sudah menandai mesin bermasalah sebelum melewati batas kritis.** Delapan mesin sehat punya getaran rata-rata sekitar 1,76 mm/s dengan maksimum sekitar 2,4. CNC-02 rata-rata 3,76 dengan maksimum 6,99, masih di bawah batas kritis 7,1 tetapi jelas menyimpang. CNC-01 mencapai 7,73, melewati batas. Tren naik pada CNC-02 inilah yang ditangkap perhitungan RUL, dan menghasilkan alert `maintenance_due` dengan sisa umur sekitar 41 jam sebelum mesin mencapai batas kritis.
+
+**Temuan 3: health index memisahkan mesin yang menurun dari mesin sehat tanpa banyak "berisik".** Hanya dua mesin yang pernah turun di bawah 70: CNC-01 (41 jam kritis dan 50 jam waspada) dan CNC-02 (49 jam waspada, tidak pernah kritis). Delapan mesin lain selalu 100, termasuk CNC-03 yang banyak berlonjak sesaat tetapi tidak memicu alert. HI memberi urutan prioritas yang jelas: CNC-01 sudah gagal, CNC-02 perlu dijadwalkan perawatan, mesin lain aman.
+
+```sql
+-- temuan 1 dan 2
+select m.machine_id,
+       round(sum(down_minutes)/60.0,1) as down_jam,
+       round(100.0*sum(run_minutes)/nullif(sum(run_minutes+idle_minutes+down_minutes),0),1) as availability_pct,
+       sum(parts_count) as produksi,
+       round(avg(vib_avg)::numeric,2) as vib_rata,
+       round(max(vib_max)::numeric,2) as vib_maks,
+       round(min(health_index)::numeric,1) as hi_min
+from fact_machine_hourly f join dim_machine m using(machine_key)
+group by 1 order by 1;
+
+-- temuan 3
+select m.machine_id,
+       count(*) filter (where health_index<40) as jam_kritis,
+       count(*) filter (where health_index>=40 and health_index<=70) as jam_waspada
+from fact_machine_hourly f join dim_machine m using(machine_key)
+group by 1 having count(*) filter (where health_index<=70)>0 order by 1;
+```
 
 ## 7. Dashboard dan demo
 Dashboard **CNC Predictive Maintenance** (`src/dashboard/cnc_overview.json`) dimuat otomatis oleh Grafana lewat provisioning, dengan rentang waktu bawaan 8 hari. Sumber datanya satu: PostgreSQL `dwh`. Sembilan panelnya terbagi dua kelompok.
