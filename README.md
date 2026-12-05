@@ -85,8 +85,9 @@ sehingga `seq` tetap unik per `device_id`. Topik MQTT: `factory/cnc/{machine_id}
 ```
 docker-compose.yml   .env.example   config/   data/sample/
 src/simulator  src/bridge  src/consumer  src/spark     (Rizky)
-src/etl  src/dags                                      (Zahra)
-src/sql  src/dashboard                                 (Azzam)
+src/etl (dq, features, health, tes)                     (Zahra)
+src/etl/pipeline.py  src/dags  src/dashboard           (Rizky)
+src/sql                                                (Azzam)
 docs/  refleksi/  laporan.md  slides.pdf   (video demo: tautan Drive di bagian atas)
 ```
 
