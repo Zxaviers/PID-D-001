@@ -2,7 +2,7 @@
 
 Topik 2, Varian A. Kelompok: Rizky Mardhani (koordinator), Zahra Azalea Siregar, Azzam Galen Crosdiyanto.
 
-> Status: bagian 1 sampai 5, 8, dan 9 sudah terisi. Bagian bertanda **[ISI]** menunggu pemiliknya.
+> Status: semua bagian sudah terisi.
 > Bagian 4 sampai 7 butuh hasil dari sistem yang berjalan, jadi diisi setelah semua komponen jadi.
 
 ## 1. Arsitektur dan alur data
@@ -302,7 +302,7 @@ Yang sudah diuji: seluruh stack dinaikkan dari nol di Docker (Windows), alur dat
 Pengujian kedua di Mac mini (Apple Silicon, arm64, Docker Desktop 10 GB): repo dikloning dari commit terbaru, `docker compose down -v` lalu `up -d --build`; skema star schema terpasang otomatis dari `src/sql/`, backfill 7 hari selesai dalam sekitar satu menit, DAG `cnc_pipeline` sukses dan mengisi 1.680 baris `fact_machine_hourly` untuk 10 mesin beserta alert CNC-01 dan CNC-02.
 Pada jaringan yang memakai proxy (jaringan kampus), image perlu mengikuti proxy Docker Desktop; Dockerfile Spark sudah meneruskan proxy itu ke JVM.
 Pengujian ketiga di Windows 11 (Docker Desktop 29.10, 12 GB): repo dikloning baru dari GitHub ke folder kosong, hanya `.env` berisi `POSTGRES_PORT` dan `MYSQL_PORT` karena komputer itu sudah punya MySQL dan PostgreSQL lokal, lalu `docker compose up -d --build`. Semua layanan naik, DAG `cnc_pipeline` sukses tanpa galat impor, `fact_machine_hourly` berisi 1.700 baris untuk 10 mesin, `fact_alert` berisi 3 alert, dan `master.machines` berisi 10 mesin.
-**[ISI: hasil uji di laptop Zahra atau Azzam, bila ada]**
+Video demo direkam Zahra lewat Mac mini lab dengan tunnel SSH, sehingga uji clone bersih di laptop anggota lain tidak dilakukan. Reproduksibilitas diuji di tiga lingkungan di atas.
 
 ## 9. Pernyataan penggunaan AI
 Alat AI yang digunakan Rizky: Claude Code. Alat AI yang digunakan Zahra: Copilot SDK di VS Code. Draf awal `src/etl` (Zahra) dan `src/sql` (Azzam) disiapkan Rizky dengan bantuan Claude Code, lalu diberikan kepada masing-masing untuk dibaca, diuji, diubah, dan di-commit dari akun sendiri.
