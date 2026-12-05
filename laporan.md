@@ -262,7 +262,7 @@ Dashboard **CNC Predictive Maintenance** (`src/dashboard/cnc_overview.json`) dim
 ![Alert historis dan kualitas data](docs/img/dashboard_alert_dq.png)
 
 **Alur demo (video, maksimal 5 menit).** Pembuka dan arsitektur; data mengalir real-time (layanan berjalan, panel getaran dan alert Spark); orkestrasi di Airflow (DAG empat tugas hijau); data quality (bagian 4); HI dan RUL (bagian 5) termasuk CNC-02 yang diperkirakan perlu perawatan dan CNC-03 yang aman walau berlonjak; penutup dengan satu perintah `docker compose up`.
-Video: **[ISI: tautan atau nama berkas video]**.
+Video demo (maksimal 5 menit): https://drive.google.com/file/d/1NqJz36CNNOMc7q7tLnbQqoQ4DESeeRn-/view
 
 ## 8. Reprodusibilitas
 1. Prasyarat: Docker dan Docker Compose, RAM Docker minimal 8 GB, internet saat pertama kali membangun image.
