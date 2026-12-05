@@ -260,7 +260,6 @@ Dashboard **CNC Predictive Maintenance** (`src/dashboard/cnc_overview.json`) dim
 
 ![Health index dan RUL](docs/img/dashboard_hi_rul.png)
 ![Alert historis dan kualitas data](docs/img/dashboard_alert_dq.png)
-![Getaran real-time dan alert Spark](docs/img/dashboard_realtime.png)
 
 **Alur demo (video, maksimal 5 menit).** Pembuka dan arsitektur; data mengalir real-time (layanan berjalan, panel getaran dan alert Spark); orkestrasi di Airflow (DAG empat tugas hijau); data quality (bagian 4); HI dan RUL (bagian 5) termasuk CNC-02 yang diperkirakan perlu perawatan dan CNC-03 yang aman walau berlonjak; penutup dengan satu perintah `docker compose up`.
 Video: **[ISI: tautan atau nama berkas video]**.
