@@ -87,7 +87,7 @@ docker-compose.yml   .env.example   config/   data/sample/
 src/simulator  src/bridge  src/consumer  src/spark     (Rizky)
 src/etl  src/dags                                      (Zahra)
 src/sql  src/dashboard                                 (Azzam)
-docs/  refleksi/  laporan.md  slides.pdf  video-demo
+docs/  refleksi/  laporan.md  slides.pdf   (video demo: tautan Drive di bagian atas)
 ```
 
 ## Pembagian peran
