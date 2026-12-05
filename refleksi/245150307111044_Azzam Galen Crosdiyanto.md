@@ -1,6 +1,6 @@
 # Refleksi Azzam Galen Crosdiyanto
 
-**NIM:** 24515030711044
+**NIM:** 245150307111044
 
 Dalam tugas ini, saya mengerjakan skema database untuk pipeline predictive maintenance CNC: star schema PostgreSQL (`01_star_schema.sql`), master data MySQL (`02_master_mysql.sql`), dan tiga query analitik (`03_queries.sql`), lalu menuliskannya di bagian 3 laporan. Saya belajar bahwa model dimensional bukan sekadar membuat tabel, tetapi memilih grain yang tepat. `fact_machine_hourly` saya tetapkan satu mesin per satu jam karena hampir semua pertanyaan (downtime, health index, availability) dijawab pada tingkat itu, sedangkan `fact_alert` dicatat per alert pada saat kondisinya mulai, bukan setiap jam, supaya jumlah alert tidak membengkak.
 
