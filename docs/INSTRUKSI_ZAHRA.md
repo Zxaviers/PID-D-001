@@ -13,7 +13,7 @@ lalu (3) menghasilkan angka "disisipkan vs tertangkap". Nanti Rizky memanggil mo
 
 ## Persiapan
 ```bash
-cd PID-D-001
+cd PID-D-01
 python -m venv .venv
 # Windows: .venv\Scripts\activate     Mac/Linux: source .venv/bin/activate
 pip install pandas numpy pytest

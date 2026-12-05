@@ -1,4 +1,4 @@
--- Star schema data warehouse PID-D-001 (PostgreSQL, database dwh).
+-- Star schema data warehouse PID-D-01 (PostgreSQL, database dwh).
 -- Dijalankan otomatis saat volume Postgres pertama kali dibuat. Aman diulang (IF NOT EXISTS).
 --
 -- Dua tabel fakta berbagi dimensi mesin dan waktu:

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Simulator CNC untuk PID-D-001 (Topik 2A: lini produksi CNC).
+"""Simulator CNC untuk PID-D-01 (Topik 2A: lini produksi CNC).
 
 Menghasilkan pesan JSON untuk 25 perangkat: 10 sensor getaran (CNC-xx-VIB), 10 sensor
 spindle (CNC-xx-SPN) dan 5 penghitung produksi (PRD-01..05, masing-masing mencakup 2 mesin).

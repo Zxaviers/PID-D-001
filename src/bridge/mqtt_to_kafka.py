@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Bridge MQTT -> Kafka untuk PID-D-001.
+"""Bridge MQTT -> Kafka untuk PID-D-01.
 
 Berlangganan topik MQTT factory/cnc/# dan meneruskan setiap pesan ke satu topik Kafka (cnc.raw).
 Payload diteruskan apa adanya (byte asli), tanpa diubah, karena data mentah harus tetap mentah dan

@@ -11,8 +11,8 @@ Batas video: **5 menit**. Tenggat: 6 Des.
 
 ## 1. Menjalankan sistem
 ```powershell
-git clone https://github.com/Zxaviers/PID-D-001.git
-cd PID-D-001
+git clone https://github.com/Zxaviers/PID-D-01.git
+cd PID-D-01
 Copy-Item .env.example .env
 docker compose up -d --build
 ```

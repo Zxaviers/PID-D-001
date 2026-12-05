@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Spark Structured Streaming untuk PID-D-001: agregat windowed dan alert real-time.
+"""Spark Structured Streaming untuk PID-D-01: agregat windowed dan alert real-time.
 
 Alur: Kafka (cnc.raw) -> parse JSON -> bersihkan -> dedup -> agregat per mesin
   - window 1 menit dan 10 menit: rata-rata dan maksimum getaran, suhu spindle, dan beban

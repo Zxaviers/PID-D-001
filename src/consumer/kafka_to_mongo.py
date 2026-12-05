@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Consumer Kafka -> MongoDB (data mentah) untuk PID-D-001.
+"""Consumer Kafka -> MongoDB (data mentah) untuk PID-D-01.
 
 Membaca topik cnc.raw dan menyimpan setiap pesan apa adanya ke koleksi raw di MongoDB. Payload yang bukan
 JSON valid tidak dibuang: disimpan sebagai {"_raw": "...", "_parse_error": true} supaya tetap bisa dihitung.

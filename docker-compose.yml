@@ -1,4 +1,4 @@
-# PID-D-001: pipeline predictive maintenance CNC. Satu perintah: docker compose up -d
+# PID-D-01: pipeline predictive maintenance CNC. Satu perintah: docker compose up -d
 # Port hanya terbuka di localhost. Nilai bawaan kredensial di bawah hanya untuk lingkungan lokal;
 # ganti lewat .env (lihat .env.example).
 name: pid-d-001

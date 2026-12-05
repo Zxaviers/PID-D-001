@@ -1,4 +1,4 @@
-# Skenario simulator CNC (PID-D-001)
+# Skenario simulator CNC (PID-D-01)
 # Pemilik file: Azzam. Nilai di bawah adalah bawaan awal supaya simulator bisa jalan;
 # Azzam boleh mengubah laju degradasi dan persentase data kotor.
 seed: 42

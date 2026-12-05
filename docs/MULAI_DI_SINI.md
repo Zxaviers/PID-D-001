@@ -17,8 +17,8 @@ Instruksi rinci per orang:
    ```
 4. Ambil repo (URL diberikan Rizky):
    ```bash
-   git clone <URL-REPO> PID-D-001
-   cd PID-D-001
+   git clone <URL-REPO> PID-D-01
+   cd PID-D-01
    ```
 
 ## 2. Aturan kerja

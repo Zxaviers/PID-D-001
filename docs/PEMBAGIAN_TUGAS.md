@@ -1,4 +1,4 @@
-# Pembagian Tugas PID-D-001
+# Pembagian Tugas PID-D-01
 
 Rizky memegang semua yang butuh Mac mini (Docker Compose, simulator, bridge, Spark, Airflow dan PostgreSQL berjalan, backfill,
 integrasi, demo). Zahra dan Azzam mengerjakan bagian yang bisa dijalankan di laptop sendiri dengan data contoh dari `data/sample/`,
