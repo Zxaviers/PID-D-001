@@ -257,7 +257,8 @@ Tangkapan layar dan penjelasan setiap panel Grafana (`src/dashboard/cnc_overview
 Yang sudah diuji: seluruh stack dinaikkan dari nol di Docker (Windows), alur data lengkap berjalan, restart tiap tahap tidak menggandakan data, dan DAG sukses.
 Pengujian kedua di Mac mini (Apple Silicon, arm64, Docker Desktop 10 GB): repo dikloning dari commit terbaru, `docker compose down -v` lalu `up -d --build`; skema star schema terpasang otomatis dari `src/sql/`, backfill 7 hari selesai dalam sekitar satu menit, DAG `cnc_pipeline` sukses dan mengisi 1.680 baris `fact_machine_hourly` untuk 10 mesin beserta alert CNC-01 dan CNC-02.
 Pada jaringan yang memakai proxy (jaringan kampus), image perlu mengikuti proxy Docker Desktop; Dockerfile Spark sudah meneruskan proxy itu ke JVM.
-**[ISI: hasil uji di laptop Zahra atau Azzam dari clone bersih]**
+Pengujian ketiga di Windows 11 (Docker Desktop 29.10, 12 GB): repo dikloning baru dari GitHub ke folder kosong, hanya `.env` berisi `POSTGRES_PORT` dan `MYSQL_PORT` karena komputer itu sudah punya MySQL dan PostgreSQL lokal, lalu `docker compose up -d --build`. Semua layanan naik, DAG `cnc_pipeline` sukses tanpa galat impor, `fact_machine_hourly` berisi 1.700 baris untuk 10 mesin, `fact_alert` berisi 3 alert, dan `master.machines` berisi 10 mesin.
+**[ISI: hasil uji di laptop Zahra atau Azzam, bila ada]**
 
 ## 9. Pernyataan penggunaan AI
 Alat AI yang digunakan Zahra: Copilot SDK di VS Code. Draf `src/sql` milik Azzam disiapkan dengan bantuan Claude Code.
